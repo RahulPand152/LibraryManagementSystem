@@ -4,8 +4,8 @@
  */
 
 import { useState } from "react";
-import { Book, Student, CirculationRecord, ActivityLog } from "../types";
-import { ArrowRight, Bell, Library, Calendar, TrendingUp, Inbox, ArrowUpFromLine, UserPlus, FileText } from "lucide-react";
+import { Book, Student, CirculationRecord, ActivityLog } from "@/types";
+import { ArrowRight, Bell, Library, Calendar, TrendingUp, Inbox, ArrowUpFromLine, UserPlus, FileText, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 interface DashboardViewProps {
@@ -30,13 +30,15 @@ export function DashboardView({
   onSendReminder
 }: DashboardViewProps) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [overduePage, setOverduePage] = useState(1);
+  const overdueRowsPerPage = 5;
 
   // Dynamic calculations
   const totalBooksCount = books.reduce((sum, b) => sum + b.quantity, 0);
   const activeIssues = circulation.length;
   // Available is total books on shelf
   const availableBooks = books.filter(b => b.status === "Available" || b.status === "Issued").reduce((sum, b) => sum + (b.quantity), 0);
-  const totalBorrowBooksCount = activeIssues; 
+  const totalBorrowBooksCount = activeIssues;
   const overdueCount = circulation.filter(c => c.status === "OVERDUE").length;
 
   const handleActionSendReminder = (record: CirculationRecord) => {
@@ -45,7 +47,11 @@ export function DashboardView({
     setTimeout(() => setSuccessMessage(null), 4000);
   };
 
-  const overdueRecords = circulation.filter(c => c.status === "OVERDUE").slice(0, 5);
+  const allOverdueRecords = circulation.filter(c => c.status === "OVERDUE");
+  const totalOverduePages = Math.ceil(allOverdueRecords.length / overdueRowsPerPage) || 1;
+  const overdueLastIndex = overduePage * overdueRowsPerPage;
+  const overdueFirstIndex = overdueLastIndex - overdueRowsPerPage;
+  const overdueRecords = allOverdueRecords.slice(overdueFirstIndex, overdueLastIndex);
 
   return (
     <div className="space-y-6">
@@ -56,7 +62,7 @@ export function DashboardView({
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed top-4 right-4 bg-academic-navy text-white px-4 py-3 rounded-md shadow-lg border border-white/20 flex items-center gap-3 z-50 text-sm font-medium font-sans"
+            className="fixed top-4 right-4 bg-primary text-white px-4 py-3 rounded shadow-lg border border-white/20 flex items-center gap-3 z-50 text-sm font-medium font-sans"
           >
             <Bell className="w-4 h-4 text-secondary-container" />
             <span>{successMessage}</span>
@@ -66,55 +72,55 @@ export function DashboardView({
 
       {/* Header */}
       <div>
-        <h2 className="font-headline-lg tracking-tight text-academic-navy">Library Overview</h2>
-        <p className="font-body-md text-[#545f72] mt-1">
+        <h2 className="font-headline-lg tracking-tight text-primary">Library Overview</h2>
+        <p className="font-body-md text-secondary mt-1">
           Operational metrics and system health for the central archive.
         </p>
       </div>
 
       {/* Stats Cards Row */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white p-4 border border-academic-border rounded-[4px] border-l-4 border-l-academic-navy hover:bg-[#eceef0]/30 transition-all">
-          <p className="font-label-sm uppercase text-[#545f72] tracking-wider mb-2">Total Books</p>
-          <p className="font-headline-lg text-academic-navy font-bold">{totalBooksCount}</p>
+        <div className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all">
+          <p className="font-label-caps text-secondary tracking-wider mb-2">Total Books</p>
+          <p className="font-headline-lg text-primary font-bold">{totalBooksCount}</p>
         </div>
 
-        <div className="bg-white p-4 border border-academic-border rounded-[4px] border-l-4 border-l-academic-navy hover:bg-[#eceef0]/30 transition-all">
-          <p className="font-label-sm uppercase text-[#545f72] tracking-wider mb-2">Issued Books</p>
-          <p className="font-headline-lg text-academic-navy font-bold">{activeIssues}</p>
+        <div className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all">
+          <p className="font-label-caps text-secondary tracking-wider mb-2">Issued Books</p>
+          <p className="font-headline-lg text-primary font-bold">{activeIssues}</p>
         </div>
 
-        <div className="bg-white p-4 border border-academic-border rounded-[4px] border-l-4 border-l-academic-navy hover:bg-[#eceef0]/30 transition-all">
-          <p className="font-label-sm uppercase text-[#545f72] tracking-wider mb-2">Available Stock</p>
-          <p className="font-headline-lg text-academic-navy font-bold">{availableBooks}</p>
+        <div className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all">
+          <p className="font-label-caps text-secondary tracking-wider mb-2">Available Stock</p>
+          <p className="font-headline-lg text-primary font-bold">{availableBooks}</p>
         </div>
 
-        <div className="bg-white p-4 border border-academic-border rounded-[4px] border-l-4 border-l-academic-navy hover:bg-[#eceef0]/30 transition-all col-span-2 lg:col-span-1">
-          <p className="font-label-sm uppercase text-[#545f72] tracking-wider mb-2">Total Borrow Books</p>
-          <p className="font-headline-lg text-academic-navy font-bold">91</p>
+        <div className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all col-span-2 lg:col-span-1">
+          <p className="font-label-caps text-secondary tracking-wider mb-2">Total Borrow Books</p>
+          <p className="font-headline-lg text-primary font-bold">91</p>
         </div>
 
-        <div className="bg-[#ffdad6] p-4 border border-academic-border rounded-[4px] border-l-4 border-l-error hover:bg-[#ffdad6]/80 transition-all col-span-2 lg:col-span-1">
-          <p className="font-label-sm uppercase text-error font-bold tracking-wider mb-2">Overdue</p>
+        <div className="bg-error-container p-4 border border-outline-variant rounded border-l-4 border-l-error hover:bg-error-container/80 transition-all col-span-2 lg:col-span-1">
+          <p className="font-label-caps text-error font-bold tracking-wider mb-2">Overdue</p>
           <p className="font-headline-lg text-error font-bold">{overdueCount}</p>
         </div>
       </div>
 
       {/* High Density Graphic & Activity Bounding Box */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[440px]">
-        
+
         {/* Weekly issue graph col-span-8 */}
-        <div className="lg:col-span-8 bg-white border border-academic-border p-6 rounded-[4px] flex flex-col">
+        <div className="lg:col-span-8 bg-surface-container-lowest border border-outline-variant p-6 rounded flex flex-col">
           <div className="flex justify-between items-center mb-6">
-            <h3 className="font-headline-sm text-academic-navy font-bold select-none">Weekly Issue Trends</h3>
-            <div className="flex items-center gap-1.5 font-label-sm text-[#00522f] bg-[#91f8b8]/30 px-2 py-0.5 rounded-sm">
+            <h3 className="font-headline-sm text-primary font-bold select-none">Weekly Issue Trends</h3>
+            <div className="flex items-center gap-1.5 font-label-caps text-on-tertiary-fixed-variant bg-tertiary-fixed/30 px-2 py-0.5 rounded-sm">
               <TrendingUp className="w-3.5 h-3.5" />
               <span>Growth +12%</span>
             </div>
           </div>
 
           {/* Bar Chart Graphics container */}
-          <div className="flex-grow flex items-end justify-between relative h-64 pt-6 border-b border-academic-border">
+          <div className="flex-grow flex items-end justify-between relative h-64 pt-6 border-b border-outline-variant">
             {/* Days graphic bars */}
             {[
               { day: "Mon", count: 12, pct: "h-[45%]" },
@@ -127,27 +133,25 @@ export function DashboardView({
             ].map((bar, idx) => (
               <div key={idx} className="flex-1 flex flex-col items-center group relative h-full justify-end">
                 {/* Value tooltip tool */}
-                <span className={`opacity-0 group-hover:opacity-100 absolute -top-4 transition-opacity font-label-sm bg-academic-navy text-white px-2 py-0.5 rounded-[2px] z-10 ${
-                  bar.highlight ? "opacity-100" : ""
-                }`}>
+                <span className={`opacity-0 group-hover:opacity-100 absolute -top-4 transition-opacity font-label-caps bg-primary text-white px-2 py-0.5 rounded-sm z-10 ${bar.highlight ? "opacity-100" : ""
+                  }`}>
                   {bar.count}
                 </span>
 
-                <motion.div 
+                <motion.div
                   initial={{ height: 0 }}
                   animate={{ height: "100%" }}
                   transition={{ delay: idx * 0.05, duration: 0.4 }}
                   className="w-12 max-w-[80%] flex items-end h-full relative"
                 >
-                  <div className={`w-full rounded-t-sm transition-colors cursor-pointer ${
-                    bar.highlight 
-                      ? "bg-academic-navy hover:brightness-110" 
-                      : "bg-[#adc7f7] hover:bg-academic-navy"
-                  } ${bar.pct}`} />
+                  <div className={`w-full rounded-t-sm transition-colors cursor-pointer ${bar.highlight
+                      ? "bg-primary hover:brightness-110"
+                      : "bg-primary-fixed-dim hover:bg-primary"
+                    } ${bar.pct}`} />
                 </motion.div>
 
                 {/* Axis label */}
-                <span className="font-label-sm text-[#545f72] mt-2 block select-none h-6">
+                <span className="font-label-caps text-secondary mt-2 block select-none h-6">
                   {bar.day}
                 </span>
               </div>
@@ -156,12 +160,12 @@ export function DashboardView({
         </div>
 
         {/* Activity Log col-span-4 */}
-        <div className="lg:col-span-4 bg-white border border-academic-border p-6 rounded-[4px] flex flex-col">
+        <div className="lg:col-span-4 bg-surface-container-lowest border border-outline-variant p-6 rounded flex flex-col">
           <div className="flex justify-between items-center mb-6">
-            <h3 className="font-headline-sm text-academic-navy font-bold">Activity Log</h3>
-            <button 
+            <h3 className="font-headline-sm text-primary font-bold">Activity Log</h3>
+            <button
               onClick={() => onNavigateToView("circulation")}
-              className="font-label-sm text-academic-navy hover:underline flex items-center gap-1 cursor-pointer"
+              className="font-label-caps text-primary hover:underline flex items-center gap-1 cursor-pointer"
             >
               View All
             </button>
@@ -172,14 +176,13 @@ export function DashboardView({
               const isIssue = log.type === "issue";
               const isReturn = log.type === "return";
               return (
-                <div key={log.id} className="flex gap-3 pb-3 border-b border-academic-border/50">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                    isIssue 
-                      ? "bg-[#d5e0f7] text-academic-navy" 
-                      : isReturn 
-                      ? "bg-[#91f8b8]/30 text-[#00522f]" 
-                      : "bg-[#e3e9f1] text-[#545f72]"
-                  }`}>
+                <div key={log.id} className="flex gap-3 pb-3 border-b border-outline-variant/50">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${isIssue
+                      ? "bg-secondary-container text-primary"
+                      : isReturn
+                        ? "bg-tertiary-fixed/30 text-on-tertiary-fixed-variant"
+                        : "bg-surface-container-high text-secondary"
+                    }`}>
                     {isIssue ? (
                       <ArrowUpFromLine className="w-4 h-4" />
                     ) : isReturn ? (
@@ -189,13 +192,13 @@ export function DashboardView({
                     )}
                   </div>
                   <div className="overflow-hidden">
-                    <p className="font-body-md font-semibold text-academic-navy leading-normal">
+                    <p className="font-body-md font-semibold text-primary leading-normal">
                       {log.title}
                     </p>
-                    <p className="font-body-sm text-[#545f72] truncate">
+                    <p className="font-body-sm text-secondary truncate">
                       {log.description}
                     </p>
-                    <p className="text-[10px] text-[#7c839b] mt-1">
+                    <p className="text-[10px] text-outline mt-1">
                       {log.timestamp}
                     </p>
                   </div>
@@ -208,14 +211,14 @@ export function DashboardView({
       </div>
 
       {/* Admin Quick Actions Grid */}
-      <div className="space-y-4">
-        <h3 className="font-label-sm text-[#545f72] uppercase tracking-widest font-bold">
+      {/* <div className="space-y-4">
+        <h3 className="font-label-caps text-secondary tracking-widest font-bold">
           Admin Quick Actions
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <button 
             onClick={() => onNavigateToView("circulation")}
-            className="flex items-center gap-4 p-5 bg-academic-navy text-white rounded-md border border-academic-navy hover:brightness-110 active:scale-[0.99] transition-all text-left group cursor-pointer"
+            className="flex items-center gap-4 p-5 bg-primary text-white rounded border border-primary hover:brightness-110 active:scale-[0.99] transition-all text-left group cursor-pointer"
           >
             <div className="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center group-hover:bg-white/20">
               <ArrowUpFromLine className="w-6 h-6 text-white" />
@@ -228,70 +231,70 @@ export function DashboardView({
 
           <button 
             onClick={onOpenAddStudent}
-            className="flex items-center gap-4 p-5 bg-white text-academic-navy rounded-md border border-academic-border hover:border-academic-navy hover:bg-surface-container-low transition-all text-left group cursor-pointer"
+            className="flex items-center gap-4 p-5 bg-surface-container-lowest text-primary rounded border border-outline-variant hover:border-primary hover:bg-surface-container-low transition-all text-left group cursor-pointer"
           >
             <div className="w-12 h-12 bg-secondary-container rounded-full flex items-center justify-center group-hover:bg-secondary-container/80">
-              <UserPlus className="w-6 h-6 text-academic-navy" />
+              <UserPlus className="w-6 h-6 text-primary" />
             </div>
             <div>
-              <p className="font-headline-sm font-bold text-academic-navy">Add Student</p>
-              <p className="font-body-sm text-[#545f72]">Register new library user</p>
+              <p className="font-headline-sm font-bold text-primary">Add Student</p>
+              <p className="font-body-sm text-secondary">Register new library user</p>
             </div>
           </button>
 
           <button 
             onClick={onOpenAddBook}
-            className="flex items-center gap-4 p-5 bg-white text-academic-navy rounded-md border border-academic-border hover:border-academic-navy hover:bg-surface-container-low transition-all text-left group cursor-pointer"
+            className="flex items-center gap-4 p-5 bg-surface-container-lowest text-primary rounded border border-outline-variant hover:border-primary hover:bg-surface-container-low transition-all text-left group cursor-pointer"
           >
             <div className="w-12 h-12 bg-secondary-container rounded-full flex items-center justify-center group-hover:bg-secondary-container/80">
-              <FileText className="w-6 h-6 text-academic-navy" />
+              <FileText className="w-6 h-6 text-primary" />
             </div>
             <div>
-              <p className="font-headline-sm font-bold text-academic-navy">Add Book</p>
-              <p className="font-body-sm text-[#545f72]">Catalog new acquisitions</p>
+              <p className="font-headline-sm font-bold text-primary">Add Book</p>
+              <p className="font-body-sm text-secondary">Catalog new acquisitions</p>
             </div>
           </button>
         </div>
-      </div>
+      </div> */}
 
       {/* Overdue Notification lists */}
-      <div className="bg-white border border-academic-border rounded-[4px] overflow-hidden">
-        <div className="px-6 py-4 border-b border-academic-border flex justify-between items-center bg-[#f2f4f6]/30">
-          <h3 className="font-headline-sm text-academic-navy font-bold">Overdue Notifications</h3>
-          <span className="text-[11px] font-bold text-error bg-[#ffdad6] px-2.5 py-0.5 rounded-full select-none">
+      <div className="bg-surface-container-lowest border border-outline-variant rounded overflow-hidden">
+        <div className="px-6 py-4 border-b border-outline-variant flex justify-between items-center bg-surface-variant">
+          <h3 className="font-headline-sm text-primary font-bold">Overdue Notifications</h3>
+          <span className="text-[11px] font-bold text-error bg-error-container px-2.5 py-0.5 rounded-full select-none">
             Alarms Active
           </span>
         </div>
 
         <div className="overflow-x-auto">
           {overdueRecords.length === 0 ? (
-            <div className="p-8 text-center text-sm text-[#545f72] font-sans">
+            <div className="p-8 text-center text-sm text-secondary font-sans">
               No outstanding overdue alarms detected at present. System status: Optimal.
             </div>
           ) : (
             <table className="w-full text-left border-collapse select-none">
               <thead>
-                <tr className="bg-[#f2f4f6]/60 border-b border-academic-border text-xs">
-                  <th className="px-6 py-3 font-label-sm uppercase text-academic-navy font-bold">Book Title</th>
-                  <th className="px-6 py-3 font-label-sm uppercase text-academic-navy font-bold">Student</th>
-                  <th className="px-6 py-3 font-label-sm uppercase text-academic-navy font-bold">Due Date</th>
-                  <th className="px-6 py-3 font-label-sm uppercase text-academic-navy font-bold">Days Overdue</th>
-                  <th className="px-6 py-3 font-label-sm uppercase text-academic-navy font-bold">Action</th>
+                <tr className="bg-surface-container border-b border-outline-variant text-xs h-10">
+                  <th className="px-6 py-0 font-label-caps text-primary font-bold">Book Title</th>
+                  <th className="px-6 py-0 font-label-caps text-primary font-bold">Student</th>
+                  <th className="px-6 py-0 font-label-caps text-primary font-bold">Due Date</th>
+                  <th className="px-6 py-0 font-label-caps text-primary font-bold">Days Overdue</th>
+                  <th className="px-6 py-0 font-label-caps text-primary font-bold">Action</th>
                 </tr>
               </thead>
-              <tbody className="font-table-data text-table-data text-on-background divide-y divide-academic-border">
+              <tbody className="font-table-data text-table-data text-on-background divide-y divide-outline-variant">
                 {overdueRecords.map((record) => (
-                  <tr key={record.id} className="hover:bg-surface-container-low/40 transition-colors">
-                    <td className="px-6 py-4 text-academic-navy font-semibold">{record.bookTitle}</td>
-                    <td className="px-6 py-4 text-[#545f72]">{record.studentName}</td>
-                    <td className="px-6 py-4 text-error font-medium">{record.dueDate}</td>
-                    <td className="px-6 py-4 text-error font-bold font-sans">
+                  <tr key={record.id} className="hover:bg-surface-container-low transition-colors h-10">
+                    <td className="px-6 py-0 text-primary font-semibold">{record.bookTitle}</td>
+                    <td className="px-6 py-0 text-secondary">{record.studentName}</td>
+                    <td className="px-6 py-0 text-error font-medium">{record.dueDate}</td>
+                    <td className="px-6 py-0 text-error font-bold font-sans">
                       {Math.abs(record.daysRemaining)} Day{Math.abs(record.daysRemaining) > 1 ? "s" : ""}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-0">
                       <button
                         onClick={() => handleActionSendReminder(record)}
-                        className="text-academic-navy hover:underline font-bold text-xs cursor-pointer bg-none border-none p-0 inline-flex items-center gap-1 group/btn"
+                        className="text-primary hover:underline font-bold text-xs cursor-pointer bg-none border-none p-0 inline-flex items-center gap-1 group/btn"
                       >
                         <span>Send Reminder</span>
                         <ArrowRight className="w-3 h-3 group-hover/btn:translate-x-0.5 transition-transform" />
@@ -303,6 +306,54 @@ export function DashboardView({
             </table>
           )}
         </div>
+
+        {/* Overdue Pagination Footer */}
+        {allOverdueRecords.length > 0 && (
+          <div className="p-4 bg-surface-container-lowest border-t border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-sans text-xs select-none">
+            <p className="text-secondary font-medium">
+              Showing <span className="text-primary font-bold">{overdueFirstIndex + 1}</span> to{" "}
+              <span className="text-primary font-bold">
+                {Math.min(overdueLastIndex, allOverdueRecords.length)}
+              </span>{" "}
+              of <span className="text-primary font-bold">{allOverdueRecords.length}</span> overdue items
+            </p>
+
+            <div className="flex items-center gap-1.5 self-end sm:self-auto">
+              <button
+                onClick={() => setOverduePage(prev => Math.max(prev - 1, 1))}
+                disabled={overduePage === 1}
+                className="w-8 h-8 flex items-center justify-center border border-outline-variant rounded text-secondary hover:bg-surface-container disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              
+              {Array.from({ length: totalOverduePages }).map((_, pageIdx) => {
+                const pageNum = pageIdx + 1;
+                const isCurrent = pageNum === overduePage;
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => setOverduePage(pageNum)}
+                    className={`w-8 h-8 flex items-center justify-center rounded font-bold border transition-all cursor-pointer text-xs ${isCurrent
+                      ? "bg-primary text-white border-primary"
+                      : "border-outline-variant text-secondary hover:bg-surface-container"
+                      }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+
+              <button
+                onClick={() => setOverduePage(prev => Math.min(prev + 1, totalOverduePages))}
+                disabled={overduePage === totalOverduePages}
+                className="w-8 h-8 flex items-center justify-center border border-outline-variant rounded text-secondary hover:bg-surface-container disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

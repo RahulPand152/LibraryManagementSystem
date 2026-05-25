@@ -3,28 +3,31 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useMemo } from "react";
-import { Student, CirculationRecord } from "../types";
-import { Search, ChevronDown, Download, UserPlus, BookOpen, ChevronLeft, ChevronRight, ShieldAlert } from "lucide-react";
-import { DEPARTMENTS, STUDENT_STATUS_LIST } from "../data";
+import { useState, useMemo, useRef } from "react";
+import { Student, CirculationRecord } from "@/types";
+import { Search, ChevronDown, Download, UserPlus, BookOpen, ChevronLeft, ChevronRight, ShieldAlert, Upload } from "lucide-react";
+import { DEPARTMENTS, STUDENT_STATUS_LIST } from "@/data";
 
 interface StudentsViewProps {
   students: Student[];
   circulation: CirculationRecord[];
   onOpenAddStudent: () => void;
   onViewIssuedBooks: (student: Student) => void;
+  onImportStudent?: (student: Partial<Student>) => void;
 }
 
 export function StudentsView({
   students,
   circulation,
   onOpenAddStudent,
-  onViewIssuedBooks
+  onViewIssuedBooks,
+  onImportStudent
 }: StudentsViewProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDepartment, setSelectedDepartment] = useState("All Departments");
   const [currentPage, setCurrentPage] = useState(1);
   const rowsPerPage = 6;
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Search and filter parameters
   const filteredStudents = useMemo(() => {
@@ -55,20 +58,66 @@ export function StudentsView({
 
   const handleExportCSV = () => {
     const headers = ["Student ID", "Name", "Email", "Department", "Status"];
-    const csvContent = "data:text/csv;charset=utf-8," 
-      + [headers.join(",")].concat(
+    const csvContent = [headers.join(",")].concat(
           filteredStudents.map(s => 
             `"${s.id}","${s.name}","${s.email}","${s.department}","${s.status}"`
           )
         ).join("\n");
         
-    const encodedUri = encodeURI(csvContent);
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", `archival_students_export_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onImportStudent) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = event.target?.result as string;
+      // split by lines, filter empty
+      const rows = text.split('\n').filter(row => row.trim() !== '');
+      // Expecting matching shape from Export: "Student ID", "Name", "Email", "Department", "Status"
+      // Skip the header row (i = 1)
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        // match csv fields properly accounting for quotes, or simple split if no internal commas
+        // simple CSV regex parser
+        const cols = row.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || [];
+        const cleanCols = cols.map(c => c.replace(/^"|"$/g, '').trim());
+        
+        if (cleanCols.length >= 4) {
+          const [id, name, email, department, status] = cleanCols;
+          
+          if (!students.find(s => s.id === id)) {
+            const nameParts = name.split(" ");
+            const initials = nameParts.length > 1 
+              ? (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase()
+              : name.substring(0, 2).toUpperCase();
+
+            onImportStudent({
+              id: id || `STU${Math.floor(Math.random() * 10000)}`,
+              name,
+              initials,
+              email: email || `${name.replace(/\s+/g, '.').toLowerCase()}@university.edu`,
+              department: DEPARTMENTS.includes(department as any) ? department : DEPARTMENTS[0],
+              status: ((status === "Active" || status === "Suspended") ? status : "Active") as "Active" | "Suspended",
+            });
+          }
+        }
+      }
+    };
+    reader.readAsText(file);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ""; // clear input
+    }
   };
 
   return (
@@ -76,60 +125,73 @@ export function StudentsView({
       {/* Header and Title */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h3 className="font-headline-lg tracking-tight text-academic-navy">Student Directory</h3>
-          <p className="font-body-md text-[#545f72] mt-1">
+          <h3 className="font-headline-lg tracking-tight text-primary">Student Directory</h3>
+          <p className="font-body-md text-secondary mt-1">
             Manage academic profiles and track circulation history.
           </p>
         </div>
-        <button
-          onClick={onOpenAddStudent}
-          className="bg-academic-navy text-white px-5 py-2.5 rounded-sm font-semibold flex items-center gap-2 hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer shadow-sm text-sm"
-        >
-          <UserPlus className="w-4 h-4 text-white" />
-          <span>Add Student</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <label className="bg-surface border border-outline-variant text-primary px-5 py-2.5 rounded font-semibold flex items-center gap-2 hover:bg-surface-container active:scale-[0.98] transition-all cursor-pointer shadow-sm text-sm">
+            <Upload className="w-4 h-4" />
+            <span>Import CSV</span>
+            <input 
+              type="file" 
+              accept=".csv" 
+              className="hidden" 
+              ref={fileInputRef} 
+              onChange={handleFileUpload} 
+            />
+          </label>
+          <button
+            onClick={onOpenAddStudent}
+            className="bg-primary text-white px-5 py-2.5 rounded font-semibold flex items-center gap-2 hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer shadow-sm text-sm"
+          >
+            <UserPlus className="w-4 h-4 text-white" />
+            <span>Add User</span>
+          </button>
+        </div>
       </div>
 
       {/* Asymmetric Overview Widgets Grid */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-[#f2f4f6]/50 border border-academic-border p-5 rounded-sm">
-          <p className="font-label-sm uppercase text-[#545f72] mb-3">Total USER</p>
+        <div className="bg-surface-variant/50 border border-outline-variant p-5 rounded">
+          <p className="font-label-caps text-secondary mb-3">Total USER</p>
           <div className="flex items-center justify-between">
-            <span className="font-headline-lg text-academic-navy font-bold">{totalStudentsCount.toLocaleString()}</span>
-            <div className="w-9 h-9 bg-secondary-container text-academic-navy rounded-full flex items-center justify-center">
+            <span className="font-headline-lg text-primary font-bold">{totalStudentsCount.toLocaleString()}</span>
+            <div className="w-9 h-9 bg-secondary-container text-primary rounded-full flex items-center justify-center">
               <span className="font-semibold text-xs select-none">US</span>
             </div>
           </div>
         </div>
 
-        <div className="bg-[#f2f4f6]/50 border border-academic-border p-5 rounded-sm">
-          <p className="font-label-sm uppercase text-[#545f72] mb-3">Active Borrowers</p>
+        <div className="bg-surface-variant/50 border border-outline-variant p-5 rounded">
+          <p className="font-label-caps text-secondary mb-3">Active Borrowers</p>
           <div className="flex items-center justify-between">
-            <span className="font-headline-lg text-academic-navy font-bold">{activeBorrowersCount.toLocaleString()}</span>
-            <div className="w-9 h-9 bg-secondary-container text-academic-navy rounded-full flex items-center justify-center">
+            <span className="font-headline-lg text-primary font-bold">{activeBorrowersCount.toLocaleString()}</span>
+            <div className="w-9 h-9 bg-secondary-container text-primary rounded-full flex items-center justify-center">
               <span className="font-semibold text-xs select-none">AB</span>
             </div>
           </div>
         </div>
 
-        <div className="bg-[#f2f4f6]/50 border border-academic-border p-5 rounded-sm md:col-span-2 relative overflow-hidden flex flex-col justify-between">
+        <div className="bg-surface-variant/50 border border-outline-variant p-5 rounded md:col-span-2 relative overflow-hidden flex flex-col justify-between">
           <div>
-            <p className="font-label-sm uppercase text-[#545f72] mb-1">Directory Integrity</p>
-            <span className="font-headline-lg text-academic-navy font-bold select-none">99.4%</span>
-            <p className="font-body-sm text-[#545f72] mt-1">
+            <p className="font-label-caps text-secondary mb-1">Directory Integrity</p>
+            <span className="font-headline-lg text-primary font-bold select-none">99.4%</span>
+            <p className="font-body-sm text-secondary mt-1">
               Records verified as of today.
             </p>
           </div>
-          <div className="absolute right-[-10px] bottom-[-20px] opacity-10 pointer-events-none text-academic-navy">
+          <div className="absolute right-[-10px] bottom-[-20px] opacity-10 pointer-events-none text-primary">
             <ShieldAlert className="w-24 h-24" />
           </div>
         </div>
       </div>
 
       {/* Search Filter Strip row layout */}
-      <div className="bg-[#ffffff] border border-academic-border p-3 rounded-sm flex flex-col sm:flex-row items-center gap-4 select-none">
+      <div className="bg-surface-container-lowest border border-outline-variant p-3 rounded flex flex-col sm:flex-row items-center gap-4 select-none">
         <div className="relative flex-1 w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#545f72] w-4 h-4" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-secondary w-4 h-4" />
           <input
             type="text"
             placeholder="Search Student ID, Name, or Department..."
@@ -138,7 +200,7 @@ export function StudentsView({
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full pl-9 pr-3 py-2 bg-[#f2f4f6]/40 border border-academic-border rounded-sm text-xs focus:outline-none focus:border-academic-navy font-sans"
+            className="w-full pl-9 pr-3 py-2 bg-surface-variant/40 border border-outline-variant rounded text-xs focus:outline-none focus:border-primary font-sans"
           />
         </div>
 
@@ -150,18 +212,18 @@ export function StudentsView({
               setSelectedDepartment(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full sm:w-auto bg-[#ffffff] border border-academic-border rounded-sm py-2 pl-3 pr-8 text-xs font-semibold text-[#545f72] appearance-none cursor-pointer focus:outline-none focus:border-academic-navy font-sans"
+            className="w-full sm:w-auto bg-surface-container-lowest border border-outline-variant rounded py-2 pl-3 pr-8 text-xs font-semibold text-secondary appearance-none cursor-pointer focus:outline-none focus:border-primary font-sans"
           >
             {DEPARTMENTS.map(dept => (
               <option key={dept} value={dept}>{dept}</option>
             ))}
           </select>
-          <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#545f72] w-3.5 h-3.5 pointer-events-none" />
+          <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-secondary w-3.5 h-3.5 pointer-events-none" />
         </div>
 
         <button
           onClick={handleExportCSV}
-          className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 border border-academic-border text-academic-navy hover:bg-[#f2f4f6] text-xs font-semibold rounded-sm transition-colors cursor-pointer"
+          className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 border border-outline-variant text-primary hover:bg-surface-variant text-xs font-semibold rounded transition-colors cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Export Directory</span>
@@ -169,23 +231,23 @@ export function StudentsView({
       </div>
 
       {/* High Density Student List Table */}
-      <div className="bg-white border border-academic-border rounded-sm overflow-hidden">
+      <div className="bg-surface-container-lowest border border-outline-variant rounded overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#f2f4f6]/80 text-[#191c1e] text-xs font-bold border-b-2 border-[#131b2e] select-none">
-                <th className="px-6 py-3 font-label-sm uppercase">User ID</th>
-                <th className="px-6 py-3 font-label-sm uppercase">Name</th>
-                <th className="px-6 py-3 font-label-sm uppercase">Email Address</th>
-                <th className="px-6 py-3 font-label-sm uppercase">Department</th>
-                <th className="px-6 py-3 font-label-sm uppercase">Status</th>
-                <th className="px-6 py-3 font-label-sm uppercase text-right">Actions</th>
+              <tr className="bg-surface-variant/80 text-on-surface text-xs font-bold border-b-2 border-primary select-none h-10">
+                <th className="px-6 py-0 font-label-caps">User ID</th>
+                <th className="px-6 py-0 font-label-caps">Name</th>
+                <th className="px-6 py-0 font-label-caps">Email Address</th>
+                <th className="px-6 py-0 font-label-caps">Department</th>
+                <th className="px-6 py-0 font-label-caps">Status</th>
+                <th className="px-6 py-0 font-label-caps text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-academic-border text-sm font-sans">
+            <tbody className="divide-y divide-outline-variant font-table-data text-table-data">
               {currentRows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center p-12 text-[#545f72] font-medium text-xs">
+                  <td colSpan={6} className="text-center p-12 text-secondary font-medium text-xs">
                     No results found matching your query.
                   </td>
                 </tr>
@@ -193,35 +255,35 @@ export function StudentsView({
                 currentRows.map((student) => {
                   const studentIssuesCount = circulation.filter(c => c.studentId === student.id).length;
                   return (
-                    <tr key={student.id} className="hover:bg-slate-100/40 transition-colors h-14 group">
-                      <td className="px-6 py-3 font-bold text-academic-navy">{student.id}</td>
-                      <td className="px-6 py-3">
+                    <tr key={student.id} className="hover:bg-surface-container-low transition-colors h-10 group">
+                      <td className="px-6 py-0 font-bold text-primary">{student.id}</td>
+                      <td className="px-6 py-0">
                         <div className="flex items-center gap-3">
-                          <div className="h-7 w-7 rounded-full bg-secondary-container text-[#111c2c] text-[10px] flex items-center justify-center font-bold font-sans">
+                          <div className="h-6 w-6 rounded-full bg-secondary-container text-on-secondary-container text-[10px] flex items-center justify-center font-bold font-sans">
                             {student.initials}
                           </div>
-                          <span className="font-semibold text-[#191c1e]">{student.name}</span>
+                          <span className="font-semibold text-on-surface">{student.name}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-3 text-[#545f72]">{student.email}</td>
-                      <td className="px-6 py-3 text-[#545f72]">{student.department}</td>
-                      <td className="px-6 py-3">
+                      <td className="px-6 py-0 text-secondary">{student.email}</td>
+                      <td className="px-6 py-0 text-secondary">{student.department}</td>
+                      <td className="px-6 py-0">
                         <span className={`px-2.5 py-0.5 rounded-full text-[10px] uppercase font-bold text-nowrap border ${
                           student.status === "Active"
-                            ? "bg-[#91f8b8]/30 text-[#00522f] border-[#91f8b8]"
+                            ? "bg-tertiary-fixed/30 text-on-tertiary-fixed-variant border-tertiary-fixed"
                             : student.status === "Suspended"
-                            ? "bg-[#ffdad6] text-[#93000a] border-[#ffdad6]"
-                            : "bg-[#e3e9f1] text-[#586377] border-academic-border"
+                            ? "bg-error-container text-error border-error-container"
+                            : "bg-surface-container-high text-secondary border-outline-variant"
                         }`}>
                           {student.status}
                         </span>
                       </td>
-                      <td className="px-6 py-3 text-right sticky select-none">
+                      <td className="px-6 py-0 text-right sticky select-none">
                         <button
                           onClick={() => onViewIssuedBooks(student)}
-                          className="text-academic-navy hover:underline font-semibold flex items-center gap-1.5 ml-auto text-xs cursor-pointer group-hover:scale-102 transition-transform"
+                          className="text-primary hover:underline font-semibold flex items-center gap-1.5 ml-auto text-xs cursor-pointer group-hover:scale-102 transition-transform"
                         >
-                          <BookOpen className="w-3.5 h-3.5 text-academic-navy" />
+                          <BookOpen className="w-3.5 h-3.5 text-primary" />
                           <span>View Issued ({studentIssuesCount})</span>
                         </button>
                       </td>
@@ -234,28 +296,28 @@ export function StudentsView({
         </div>
 
         {/* Footer info pagination bar */}
-        <div className="p-4 bg-white border-t border-academic-border flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-sans text-xs select-none">
-          <p className="text-[#545f72] font-medium">
-            Showing <span className="text-academic-navy font-bold">{indexOfFirstRow + 1}</span> to{" "}
-            <span className="text-academic-navy font-bold">{Math.min(indexOfLastRow, totalEntries)}</span> of{" "}
-            <span className="text-academic-navy font-bold">{totalEntries}</span> students
+        <div className="p-4 bg-surface-container-lowest border-t border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-sans text-xs select-none">
+          <p className="text-secondary font-medium">
+            Showing <span className="text-primary font-bold">{indexOfFirstRow + 1}</span> to{" "}
+            <span className="text-primary font-bold">{Math.min(indexOfLastRow, totalEntries)}</span> of{" "}
+            <span className="text-primary font-bold">{totalEntries}</span> students
           </p>
 
           <div className="flex items-center gap-1.5 self-end sm:self-auto">
             <button
               onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
               disabled={currentPage === 1}
-              className="w-8 h-8 flex items-center justify-center border border-academic-border rounded-sm text-[#545f72] hover:bg-[#eceef0]/40 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+              className="w-8 h-8 flex items-center justify-center border border-outline-variant rounded text-secondary hover:bg-surface-container disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <div className="w-8 h-8 flex items-center justify-center rounded-sm bg-[#131b2e] text-white font-bold text-xs border border-[#131b2e]">
+            <div className="w-8 h-8 flex items-center justify-center rounded bg-primary text-white font-bold text-xs border border-primary">
               {currentPage}
             </div>
             <button
               onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
               disabled={currentPage === totalPages}
-              className="w-8 h-8 flex items-center justify-center border border-academic-border rounded-sm text-[#545f72] hover:bg-[#eceef0]/40 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+              className="w-8 h-8 flex items-center justify-center border border-outline-variant rounded text-secondary hover:bg-surface-container disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
