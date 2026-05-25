@@ -1,65 +1,220 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState } from "react";
+import { Sidebar } from "@/components/Sidebar";
+import { DashboardView } from "@/components/DashboardView";
+import { InventoryView } from "@/components/InventoryView";
+import { StudentsView } from "@/components/StudentsView";
+import { CirculationView } from "@/components/CirculationView";
+import { AddBookModal } from "@/components/AddBookModal";
+import { AddStudentModal } from "@/components/AddStudentModal";
+import { BookDetailsModal } from "@/components/BookDetailsModal";
+import { IssuedBooksModal } from "@/components/IssuedBooksModal";
+import { Book, Student, CirculationRecord, ActivityLog, ViewType } from "@/types";
+import { INITIAL_BOOKS, INITIAL_STUDENTS, INITIAL_CIRCULATION, INITIAL_ACTIVITY } from "@/data";
+
+export default function App() {
+  const [currentView, setCurrentView] = useState<ViewType>("dashboard");
+  const [books, setBooks] = useState<Book[]>(INITIAL_BOOKS);
+  const [students, setStudents] = useState<Student[]>(INITIAL_STUDENTS);
+  const [circulation, setCirculation] = useState<CirculationRecord[]>(INITIAL_CIRCULATION);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(INITIAL_ACTIVITY);
+
+  // Modal States
+  const [isAddBookOpen, setIsAddBookOpen] = useState(false);
+  const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
+  const [selectedBookForDetails, setSelectedBookForDetails] = useState<Book | null>(null);
+  const [selectedBookForEdit, setSelectedBookForEdit] = useState<Book | null>(null);
+  const [selectedStudentForIssues, setSelectedStudentForIssues] = useState<Student | null>(null);
+
+  // Actions
+  const handleSaveBook = (bookData: Partial<Book>) => {
+    if (selectedBookForEdit) {
+      setBooks(prev => prev.map(b => b.id === bookData.id ? { ...b, ...bookData } as Book : b));
+      addActivityLog("book_add", "Book Updated", `Updated ${bookData.title}`);
+    } else {
+      const newBook: Book = {
+        id: `BK-${Math.floor(1000 + Math.random() * 9000)}`,
+        ...(bookData as Omit<Book, "id">)
+      };
+      setBooks(prev => [...prev, newBook]);
+      addActivityLog("book_add", "Book Added", `Added ${newBook.title}`);
+    }
+    setIsAddBookOpen(false);
+    setSelectedBookForEdit(null);
+  };
+
+  const handleDeleteBook = (bookId: string) => {
+    const book = books.find(b => b.id === bookId);
+    setBooks(prev => prev.filter(b => b.id !== bookId));
+    if (book) addActivityLog("book_add", "Book Deleted", `Deleted ${book.title}`);
+    setSelectedBookForDetails(null);
+  };
+
+  const handleSaveStudent = (studentData: Partial<Student>) => {
+    setStudents(prev => [...prev, studentData as Student]);
+    addActivityLog("student_add", "New Student Added", `${studentData.name}`);
+    setIsAddStudentOpen(false);
+  };
+
+  const handleIssueBook = (studentId: string, bookId: string, dueDate: string) => {
+    const student = students.find(s => s.id === studentId);
+    const book = books.find(b => b.id === bookId);
+    
+    if (student && book) {
+      const newRecord: CirculationRecord = {
+        id: `ISS-2026-${Math.floor(100 + Math.random() * 900)}`,
+        studentId,
+        studentName: student.name,
+        bookId,
+        bookTitle: book.title,
+        issueDate: "2026-05-25",
+        dueDate,
+        status: "ON TIME",
+        daysRemaining: 15
+      };
+      
+      setCirculation(prev => [newRecord, ...prev]);
+      
+      setBooks(prev => prev.map(b => 
+        b.id === bookId 
+          ? { ...b, quantity: Math.max(0, b.quantity - 1), status: b.quantity - 1 <= 0 ? "Out of Stock" : "Available" } 
+          : b
+      ));
+
+      addActivityLog("issue", "Book Issued", `${book.title} to ${student.name}`);
+    }
+  };
+
+  const handleReturnBook = (recordId: string) => {
+    const record = circulation.find(r => r.id === recordId);
+    if (record) {
+      setCirculation(prev => prev.filter(r => r.id !== recordId));
+      setBooks(prev => prev.map(b => 
+        b.id === record.bookId 
+          ? { ...b, quantity: b.quantity + 1, status: "Available" } 
+          : b
+      ));
+      addActivityLog("return", "Book Returned", `${record.bookTitle} by ${record.studentName}`);
+    }
+  };
+
+  const handleSendReminder = (recordId: string) => {
+    console.log(`Sending reminder for record ${recordId}`);
+    // Simulated API call
+  };
+
+  const addActivityLog = (type: ActivityLog["type"], title: string, description: string) => {
+    const newLog: ActivityLog = {
+      id: `LOG-${Math.floor(100 + Math.random() * 900)}`,
+      type,
+      title,
+      description,
+      timestamp: new Date().toLocaleString("en-US", { 
+        day: "2-digit", month: "short", year: "numeric", 
+        hour: "2-digit", minute: "2-digit", hour12: false 
+      }).replace(",", "")
+    };
+    setActivityLogs(prev => [newLog, ...prev.slice(0, 9)]); // Keep last 10
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+    <div className="flex h-screen bg-surface-container-lowest font-sans text-on-background">
+      <Sidebar 
+        currentView={currentView}
+        onViewChange={setCurrentView}
+        onOpenAddBook={() => setIsAddBookOpen(true)}
+        onOpenAddStudent={() => setIsAddStudentOpen(true)}
+      />
+
+      <main className="flex-1 ml-64 overflow-y-auto">
+        <div className="p-8 max-w-7xl mx-auto min-h-full">
+          {currentView === "dashboard" && (
+            <DashboardView
+              books={books}
+              students={students}
+              circulation={circulation}
+              activityLogs={activityLogs}
+              onNavigateToView={setCurrentView}
+              onOpenAddBook={() => setIsAddBookOpen(true)}
+              onOpenAddStudent={() => setIsAddStudentOpen(true)}
+              onSendReminder={handleSendReminder}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          )}
+
+          {currentView === "books" && (
+            <InventoryView
+              books={books}
+              onOpenAddBook={() => setIsAddBookOpen(true)}
+              onSelectBook={setSelectedBookForDetails}
+              onOpenEditBook={(book) => {
+                setSelectedBookForEdit(book);
+                setIsAddBookOpen(true);
+              }}
+            />
+          )}
+
+          {currentView === "users" && (
+            <StudentsView
+              students={students}
+              circulation={circulation}
+              onOpenAddStudent={() => setIsAddStudentOpen(true)}
+              onViewIssuedBooks={setSelectedStudentForIssues}
+            />
+          )}
+
+          {currentView === "circulation" && (
+            <CirculationView
+              books={books}
+              students={students}
+              circulation={circulation}
+              onIssueBook={handleIssueBook}
+              onReturnBook={handleReturnBook}
+            />
+          )}
         </div>
       </main>
+
+      {/* Modals */}
+      {isAddBookOpen && (
+        <AddBookModal
+          bookToEdit={selectedBookForEdit}
+          onClose={() => {
+            setIsAddBookOpen(false);
+            setSelectedBookForEdit(null);
+          }}
+          onSaveBook={handleSaveBook}
+        />
+      )}
+
+      {isAddStudentOpen && (
+        <AddStudentModal
+          onClose={() => setIsAddStudentOpen(false)}
+          onSaveStudent={handleSaveStudent}
+        />
+      )}
+
+      {selectedBookForDetails && (
+        <BookDetailsModal
+          book={selectedBookForDetails}
+          onClose={() => setSelectedBookForDetails(null)}
+          onDeleteBook={handleDeleteBook}
+          onEditBook={(book) => {
+            setSelectedBookForDetails(null);
+            setSelectedBookForEdit(book);
+            setIsAddBookOpen(true);
+          }}
+        />
+      )}
+
+      {selectedStudentForIssues && (
+        <IssuedBooksModal
+          student={selectedStudentForIssues}
+          circulation={circulation}
+          onClose={() => setSelectedStudentForIssues(null)}
+          onReturnBook={handleReturnBook}
+        />
+      )}
     </div>
   );
 }
