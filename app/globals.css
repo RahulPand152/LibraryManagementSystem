@@ -49,6 +49,20 @@
   --color-on-background: #161c22;
   --color-surface-variant: #dde3eb;
 
+  /* Shadcn UI Primitive Mapping */
+  --color-popover: #ffffff;
+  --color-popover-foreground: #161c22;
+  --color-card: #ffffff;
+  --color-card-foreground: #161c22;
+  --color-muted: #e8eef6;
+  --color-muted-foreground: #74777f;
+  --color-accent: #eef4fc;
+  --color-accent-foreground: #161c22;
+  --color-destructive: #ba1a1a;
+  --color-destructive-foreground: #ffffff;
+  --color-border: #c4c6cf;
+  --color-input: #c4c6cf;
+  --color-ring: #002045;
   /* Current compatibility aliases for existing components (will be removed or updated later) */
   --color-academic-navy: #1a365d;
   --color-academic-border: #e2e8f0;

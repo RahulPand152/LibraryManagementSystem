@@ -11,6 +11,7 @@ export interface Book {
   isbn: string;
   price: string;
   quantity: number;
+  issuedQuantity: number;
   shelf: string;
   status: "Available" | "Issued" | "Out of Stock";
   publisher?: string;

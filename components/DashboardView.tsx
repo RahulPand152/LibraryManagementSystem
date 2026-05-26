@@ -5,8 +5,19 @@
 
 import { useState } from "react";
 import { Book, Student, CirculationRecord, ActivityLog } from "@/types";
-import { ArrowRight, Bell, Library, Calendar, TrendingUp, Inbox, ArrowUpFromLine, UserPlus, FileText, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, Bell, ArrowUpFromLine, Inbox, UserPlus, ChevronLeft, ChevronRight, TrendingUp } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 interface DashboardViewProps {
   books: Book[];
@@ -27,27 +38,27 @@ export function DashboardView({
   onNavigateToView,
   onOpenAddBook,
   onOpenAddStudent,
-  onSendReminder
+  onSendReminder,
 }: DashboardViewProps) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [overduePage, setOverduePage] = useState(1);
   const overdueRowsPerPage = 5;
 
-  // Dynamic calculations
   const totalBooksCount = books.reduce((sum, b) => sum + b.quantity, 0);
-  const activeIssues = circulation.length;
-  // Available is total books on shelf
-  const availableBooks = books.filter(b => b.status === "Available" || b.status === "Issued").reduce((sum, b) => sum + (b.quantity), 0);
-  const totalBorrowBooksCount = activeIssues;
-  const overdueCount = circulation.filter(c => c.status === "OVERDUE").length;
+  const activeIssues = books.reduce((sum, b) => sum + b.issuedQuantity, 0);
+  const availableBooks = totalBooksCount - activeIssues;
+  const lowStockCount = books.filter((b) => (b.quantity - b.issuedQuantity) <= 2).length;
+  const overdueCount = circulation.filter((c) => c.status === "OVERDUE").length;
 
   const handleActionSendReminder = (record: CirculationRecord) => {
     onSendReminder(record.id);
-    setSuccessMessage(`Reminder alert dispatched successfully to ${record.studentName} for "${record.bookTitle}"`);
+    setSuccessMessage(
+      `Reminder alert dispatched successfully to ${record.studentName} for "${record.bookTitle}"`
+    );
     setTimeout(() => setSuccessMessage(null), 4000);
   };
 
-  const allOverdueRecords = circulation.filter(c => c.status === "OVERDUE");
+  const allOverdueRecords = circulation.filter((c) => c.status === "OVERDUE");
   const totalOverduePages = Math.ceil(allOverdueRecords.length / overdueRowsPerPage) || 1;
   const overdueLastIndex = overduePage * overdueRowsPerPage;
   const overdueFirstIndex = overdueLastIndex - overdueRowsPerPage;
@@ -78,38 +89,48 @@ export function DashboardView({
         </p>
       </div>
 
-      {/* Stats Cards Row */}
+      {/* Stats Cards Row — using Shadcn Card */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all">
-          <p className="font-label-caps text-secondary tracking-wider mb-2">Total Books</p>
-          <p className="font-headline-lg text-primary font-bold">{totalBooksCount}</p>
-        </div>
+        <Card className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all gap-0 py-0 ring-0">
+          <CardContent className="px-0 py-4">
+            <p className="font-label-caps text-secondary tracking-wider mb-2">Total Books</p>
+            <motion.p key={totalBooksCount} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="font-headline-lg text-primary font-bold">{totalBooksCount}</motion.p>
+          </CardContent>
+        </Card>
 
-        <div className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all">
-          <p className="font-label-caps text-secondary tracking-wider mb-2">Issued Books</p>
-          <p className="font-headline-lg text-primary font-bold">{activeIssues}</p>
-        </div>
+        <Card className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all gap-0 py-0 ring-0">
+          <CardContent className="px-0 py-4">
+            <p className="font-label-caps text-secondary tracking-wider mb-2">Issued Books</p>
+            <motion.p key={activeIssues} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="font-headline-lg text-primary font-bold">{activeIssues}</motion.p>
+          </CardContent>
+        </Card>
 
-        <div className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all">
-          <p className="font-label-caps text-secondary tracking-wider mb-2">Available Stock</p>
-          <p className="font-headline-lg text-primary font-bold">{availableBooks}</p>
-        </div>
+        <Card className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all gap-0 py-0 ring-0">
+          <CardContent className="px-0 py-4">
+            <p className="font-label-caps text-secondary tracking-wider mb-2">Available Stock</p>
+            <motion.p key={availableBooks} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="font-headline-lg text-primary font-bold">{availableBooks}</motion.p>
+          </CardContent>
+        </Card>
 
-        <div className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all col-span-2 lg:col-span-1">
-          <p className="font-label-caps text-secondary tracking-wider mb-2">Total Borrow Books</p>
-          <p className="font-headline-lg text-primary font-bold">91</p>
-        </div>
+        <Card className="bg-surface-container-lowest p-4 border border-outline-variant rounded border-l-4 border-l-primary hover:bg-surface-container/30 transition-all col-span-2 lg:col-span-1 gap-0 py-0 ring-0">
+          <CardContent className="px-0 py-4">
+            <p className="font-label-caps text-secondary tracking-wider mb-2">Low Stock Alerts</p>
+            <motion.p key={lowStockCount} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="font-headline-lg text-primary font-bold">{lowStockCount}</motion.p>
+          </CardContent>
+        </Card>
 
-        <div className="bg-error-container p-4 border border-outline-variant rounded border-l-4 border-l-error hover:bg-error-container/80 transition-all col-span-2 lg:col-span-1">
-          <p className="font-label-caps text-error font-bold tracking-wider mb-2">Overdue</p>
-          <p className="font-headline-lg text-error font-bold">{overdueCount}</p>
-        </div>
+        <Card className="bg-error-container p-4 border border-outline-variant rounded border-l-4 border-l-error hover:bg-error-container/80 transition-all col-span-2 lg:col-span-1 gap-0 py-0 ring-0">
+          <CardContent className="px-0 py-4">
+            <p className="font-label-caps text-error font-bold tracking-wider mb-2">Overdue</p>
+            <motion.p key={overdueCount} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="font-headline-lg text-error font-bold">{overdueCount}</motion.p>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* High Density Graphic & Activity Bounding Box */}
+      {/* Chart & Activity Bento Box */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[440px]">
 
-        {/* Weekly issue graph col-span-8 */}
+        {/* Bar Chart col-span-8 */}
         <div className="lg:col-span-8 bg-surface-container-lowest border border-outline-variant p-6 rounded flex flex-col">
           <div className="flex justify-between items-center mb-6">
             <h3 className="font-headline-sm text-primary font-bold select-none">Weekly Issue Trends</h3>
@@ -118,10 +139,7 @@ export function DashboardView({
               <span>Growth +12%</span>
             </div>
           </div>
-
-          {/* Bar Chart Graphics container */}
           <div className="flex-grow flex items-end justify-between relative h-64 pt-6 border-b border-outline-variant">
-            {/* Days graphic bars */}
             {[
               { day: "Mon", count: 12, pct: "h-[45%]" },
               { day: "Tue", count: 18, pct: "h-[65%]" },
@@ -129,31 +147,29 @@ export function DashboardView({
               { day: "Thu", count: 24, pct: "h-[85%]", highlight: true },
               { day: "Fri", count: 16, pct: "h-[58%]" },
               { day: "Sat", count: 13, pct: "h-[48%]" },
-              { day: "Sun", count: 8, pct: "h-[30%]" }
+              { day: "Sun", count: 8, pct: "h-[30%]" },
             ].map((bar, idx) => (
               <div key={idx} className="flex-1 flex flex-col items-center group relative h-full justify-end">
-                {/* Value tooltip tool */}
-                <span className={`opacity-0 group-hover:opacity-100 absolute -top-4 transition-opacity font-label-caps bg-primary text-white px-2 py-0.5 rounded-sm z-10 ${bar.highlight ? "opacity-100" : ""
-                  }`}>
+                <span
+                  className={`opacity-0 group-hover:opacity-100 absolute -top-4 transition-opacity font-label-caps bg-primary text-white px-2 py-0.5 rounded-sm z-10 ${
+                    bar.highlight ? "opacity-100" : ""
+                  }`}
+                >
                   {bar.count}
                 </span>
-
                 <motion.div
                   initial={{ height: 0 }}
                   animate={{ height: "100%" }}
                   transition={{ delay: idx * 0.05, duration: 0.4 }}
                   className="w-12 max-w-[80%] flex items-end h-full relative"
                 >
-                  <div className={`w-full rounded-t-sm transition-colors cursor-pointer ${bar.highlight
-                      ? "bg-primary hover:brightness-110"
-                      : "bg-primary-fixed-dim hover:bg-primary"
-                    } ${bar.pct}`} />
+                  <div
+                    className={`w-full rounded-t-sm transition-colors cursor-pointer ${
+                      bar.highlight ? "bg-primary hover:brightness-110" : "bg-primary-fixed-dim hover:bg-primary"
+                    } ${bar.pct}`}
+                  />
                 </motion.div>
-
-                {/* Axis label */}
-                <span className="font-label-caps text-secondary mt-2 block select-none h-6">
-                  {bar.day}
-                </span>
+                <span className="font-label-caps text-secondary mt-2 block select-none h-6">{bar.day}</span>
               </div>
             ))}
           </div>
@@ -163,26 +179,28 @@ export function DashboardView({
         <div className="lg:col-span-4 bg-surface-container-lowest border border-outline-variant p-6 rounded flex flex-col">
           <div className="flex justify-between items-center mb-6">
             <h3 className="font-headline-sm text-primary font-bold">Activity Log</h3>
-            <button
+            <Button
               onClick={() => onNavigateToView("circulation")}
-              className="font-label-caps text-primary hover:underline flex items-center gap-1 cursor-pointer"
+              className="font-label-caps text-primary hover:underline flex items-center gap-1 cursor-pointer bg-transparent border-0 shadow-none h-auto p-0"
             >
               View All
-            </button>
+            </Button>
           </div>
-
           <div className="flex-grow space-y-4 overflow-y-auto max-h-[280px] pr-2">
             {activityLogs.map((log) => {
               const isIssue = log.type === "issue";
               const isReturn = log.type === "return";
               return (
                 <div key={log.id} className="flex gap-3 pb-3 border-b border-outline-variant/50">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${isIssue
-                      ? "bg-secondary-container text-primary"
-                      : isReturn
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                      isIssue
+                        ? "bg-secondary-container text-primary"
+                        : isReturn
                         ? "bg-tertiary-fixed/30 text-on-tertiary-fixed-variant"
                         : "bg-surface-container-high text-secondary"
-                    }`}>
+                    }`}
+                  >
                     {isIssue ? (
                       <ArrowUpFromLine className="w-4 h-4" />
                     ) : isReturn ? (
@@ -192,15 +210,9 @@ export function DashboardView({
                     )}
                   </div>
                   <div className="overflow-hidden">
-                    <p className="font-body-md font-semibold text-primary leading-normal">
-                      {log.title}
-                    </p>
-                    <p className="font-body-sm text-secondary truncate">
-                      {log.description}
-                    </p>
-                    <p className="text-[10px] text-outline mt-1">
-                      {log.timestamp}
-                    </p>
+                    <p className="font-body-md font-semibold text-primary leading-normal">{log.title}</p>
+                    <p className="font-body-sm text-secondary truncate">{log.description}</p>
+                    <p className="text-[10px] text-outline mt-1">{log.timestamp}</p>
                   </div>
                 </div>
               );
@@ -210,104 +222,55 @@ export function DashboardView({
 
       </div>
 
-      {/* Admin Quick Actions Grid */}
-      {/* <div className="space-y-4">
-        <h3 className="font-label-caps text-secondary tracking-widest font-bold">
-          Admin Quick Actions
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <button 
-            onClick={() => onNavigateToView("circulation")}
-            className="flex items-center gap-4 p-5 bg-primary text-white rounded border border-primary hover:brightness-110 active:scale-[0.99] transition-all text-left group cursor-pointer"
-          >
-            <div className="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center group-hover:bg-white/20">
-              <ArrowUpFromLine className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <p className="font-headline-sm font-bold text-white">Issue Book</p>
-              <p className="font-body-sm text-white/70">Assign a title to a student</p>
-            </div>
-          </button>
-
-          <button 
-            onClick={onOpenAddStudent}
-            className="flex items-center gap-4 p-5 bg-surface-container-lowest text-primary rounded border border-outline-variant hover:border-primary hover:bg-surface-container-low transition-all text-left group cursor-pointer"
-          >
-            <div className="w-12 h-12 bg-secondary-container rounded-full flex items-center justify-center group-hover:bg-secondary-container/80">
-              <UserPlus className="w-6 h-6 text-primary" />
-            </div>
-            <div>
-              <p className="font-headline-sm font-bold text-primary">Add Student</p>
-              <p className="font-body-sm text-secondary">Register new library user</p>
-            </div>
-          </button>
-
-          <button 
-            onClick={onOpenAddBook}
-            className="flex items-center gap-4 p-5 bg-surface-container-lowest text-primary rounded border border-outline-variant hover:border-primary hover:bg-surface-container-low transition-all text-left group cursor-pointer"
-          >
-            <div className="w-12 h-12 bg-secondary-container rounded-full flex items-center justify-center group-hover:bg-secondary-container/80">
-              <FileText className="w-6 h-6 text-primary" />
-            </div>
-            <div>
-              <p className="font-headline-sm font-bold text-primary">Add Book</p>
-              <p className="font-body-sm text-secondary">Catalog new acquisitions</p>
-            </div>
-          </button>
-        </div>
-      </div> */}
-
-      {/* Overdue Notification lists */}
+      {/* Overdue Notifications */}
       <div className="bg-surface-container-lowest border border-outline-variant rounded overflow-hidden">
         <div className="px-6 py-4 border-b border-outline-variant flex justify-between items-center bg-surface-variant">
           <h3 className="font-headline-sm text-primary font-bold">Overdue Notifications</h3>
-          <span className="text-[11px] font-bold text-error bg-error-container px-2.5 py-0.5 rounded-full select-none">
+          <Badge className="text-[11px] font-bold text-error bg-error-container px-2.5 py-0.5 rounded-full select-none h-auto border-error-container">
             Alarms Active
-          </span>
+          </Badge>
         </div>
 
-        <div className="overflow-x-auto">
-          {overdueRecords.length === 0 ? (
-            <div className="p-8 text-center text-sm text-secondary font-sans">
-              No outstanding overdue alarms detected at present. System status: Optimal.
-            </div>
-          ) : (
-            <table className="w-full text-left border-collapse select-none">
-              <thead>
-                <tr className="bg-surface-container border-b border-outline-variant text-xs h-10">
-                  <th className="px-6 py-0 font-label-caps text-primary font-bold">Book Title</th>
-                  <th className="px-6 py-0 font-label-caps text-primary font-bold">Student</th>
-                  <th className="px-6 py-0 font-label-caps text-primary font-bold">Due Date</th>
-                  <th className="px-6 py-0 font-label-caps text-primary font-bold">Days Overdue</th>
-                  <th className="px-6 py-0 font-label-caps text-primary font-bold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="font-table-data text-table-data text-on-background divide-y divide-outline-variant">
-                {overdueRecords.map((record) => (
-                  <tr key={record.id} className="hover:bg-surface-container-low transition-colors h-10">
-                    <td className="px-6 py-0 text-primary font-semibold">{record.bookTitle}</td>
-                    <td className="px-6 py-0 text-secondary">{record.studentName}</td>
-                    <td className="px-6 py-0 text-error font-medium">{record.dueDate}</td>
-                    <td className="px-6 py-0 text-error font-bold font-sans">
-                      {Math.abs(record.daysRemaining)} Day{Math.abs(record.daysRemaining) > 1 ? "s" : ""}
-                    </td>
-                    <td className="px-6 py-0">
-                      <button
-                        onClick={() => handleActionSendReminder(record)}
-                        className="text-primary hover:underline font-bold text-xs cursor-pointer bg-none border-none p-0 inline-flex items-center gap-1 group/btn"
-                      >
-                        <span>Send Reminder</span>
-                        <ArrowRight className="w-3 h-3 group-hover/btn:translate-x-0.5 transition-transform" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        {overdueRecords.length === 0 ? (
+          <div className="p-8 text-center text-sm text-secondary font-sans">
+            No outstanding overdue alarms detected at present. System status: Optimal.
+          </div>
+        ) : (
+          <Table className="w-full text-left border-collapse select-none">
+            <TableHeader className="[&_tr]:border-b-0">
+              <TableRow className="bg-surface-container border-b border-outline-variant text-xs h-10 hover:bg-surface-container">
+                <TableHead className="px-6 py-0 font-label-caps text-primary font-bold h-10">Book Title</TableHead>
+                <TableHead className="px-6 py-0 font-label-caps text-primary font-bold h-10">Student</TableHead>
+                <TableHead className="px-6 py-0 font-label-caps text-primary font-bold h-10">Due Date</TableHead>
+                <TableHead className="px-6 py-0 font-label-caps text-primary font-bold h-10">Days Overdue</TableHead>
+                <TableHead className="px-6 py-0 font-label-caps text-primary font-bold h-10">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="font-table-data text-on-background divide-y divide-outline-variant">
+              {overdueRecords.map((record) => (
+                <TableRow key={record.id} className="hover:bg-surface-container-low transition-colors h-10 border-b-0">
+                  <TableCell className="px-6 py-0 text-primary font-semibold">{record.bookTitle}</TableCell>
+                  <TableCell className="px-6 py-0 text-secondary">{record.studentName}</TableCell>
+                  <TableCell className="px-6 py-0 text-error font-medium">{record.dueDate}</TableCell>
+                  <TableCell className="px-6 py-0 text-error font-bold font-sans">
+                    {Math.abs(record.daysRemaining)} Day{Math.abs(record.daysRemaining) > 1 ? "s" : ""}
+                  </TableCell>
+                  <TableCell className="px-6 py-0">
+                    <Button
+                      onClick={() => handleActionSendReminder(record)}
+                      className="text-primary hover:underline font-bold text-xs cursor-pointer bg-transparent border-0 shadow-none p-0 h-auto inline-flex items-center gap-1 group/btn"
+                    >
+                      <span>Send Reminder</span>
+                      <ArrowRight className="w-3 h-3 group-hover/btn:translate-x-0.5 transition-transform" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
 
-        {/* Overdue Pagination Footer */}
+        {/* Overdue Pagination */}
         {allOverdueRecords.length > 0 && (
           <div className="p-4 bg-surface-container-lowest border-t border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-sans text-xs select-none">
             <p className="text-secondary font-medium">
@@ -317,40 +280,38 @@ export function DashboardView({
               </span>{" "}
               of <span className="text-primary font-bold">{allOverdueRecords.length}</span> overdue items
             </p>
-
             <div className="flex items-center gap-1.5 self-end sm:self-auto">
-              <button
-                onClick={() => setOverduePage(prev => Math.max(prev - 1, 1))}
+              <Button
+                onClick={() => setOverduePage((prev) => Math.max(prev - 1, 1))}
                 disabled={overduePage === 1}
-                className="w-8 h-8 flex items-center justify-center border border-outline-variant rounded text-secondary hover:bg-surface-container disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center border border-outline-variant rounded text-secondary hover:bg-surface-container disabled:opacity-30 disabled:pointer-events-none cursor-pointer bg-transparent shadow-none p-0"
               >
                 <ChevronLeft className="w-4 h-4" />
-              </button>
-              
+              </Button>
               {Array.from({ length: totalOverduePages }).map((_, pageIdx) => {
                 const pageNum = pageIdx + 1;
                 const isCurrent = pageNum === overduePage;
                 return (
-                  <button
+                  <Button
                     key={pageNum}
                     onClick={() => setOverduePage(pageNum)}
-                    className={`w-8 h-8 flex items-center justify-center rounded font-bold border transition-all cursor-pointer text-xs ${isCurrent
-                      ? "bg-primary text-white border-primary"
-                      : "border-outline-variant text-secondary hover:bg-surface-container"
-                      }`}
+                    className={`w-8 h-8 flex items-center justify-center rounded font-bold border transition-all cursor-pointer text-xs p-0 shadow-none ${
+                      isCurrent
+                        ? "bg-primary text-white border-primary"
+                        : "border-outline-variant text-secondary hover:bg-surface-container bg-transparent"
+                    }`}
                   >
                     {pageNum}
-                  </button>
+                  </Button>
                 );
               })}
-
-              <button
-                onClick={() => setOverduePage(prev => Math.min(prev + 1, totalOverduePages))}
+              <Button
+                onClick={() => setOverduePage((prev) => Math.min(prev + 1, totalOverduePages))}
                 disabled={overduePage === totalOverduePages}
-                className="w-8 h-8 flex items-center justify-center border border-outline-variant rounded text-secondary hover:bg-surface-container disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center border border-outline-variant rounded text-secondary hover:bg-surface-container disabled:opacity-30 disabled:pointer-events-none cursor-pointer bg-transparent shadow-none p-0"
               >
                 <ChevronRight className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
           </div>
         )}

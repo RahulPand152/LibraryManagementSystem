@@ -5,14 +5,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, BookOpen, Users, Repeat } from "lucide-react";
+import { LayoutDashboard, BookOpen, Users, Repeat, ChevronLeft, ChevronRight } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
 
 interface SidebarProps {
+  isCollapsed: boolean;
+  onToggleCollapse: () => void;
   onOpenAddBook?: () => void;
   onOpenAddStudent?: () => void;
 }
 
 export function Sidebar({
+  isCollapsed,
+  onToggleCollapse,
   onOpenAddBook,
   onOpenAddStudent
 }: SidebarProps) {
@@ -28,21 +34,26 @@ export function Sidebar({
   return (
     <aside
       id="side-bar"
-      className="h-screen w-64 fixed left-0 top-0 bg-primary text-on-primary flex flex-col p-4 border-r border-outline-variant/20 z-30"
+      className={`h-screen ${isCollapsed ? 'w-20' : 'w-64'} transition-all duration-300 fixed left-0 top-0 bg-primary text-on-primary flex flex-col p-4 border-r border-outline-variant/20 z-30`}
     >
+
+
+
       {/* Brand Header */}
-      <div className="mb-8 flex items-center gap-3 px-2">
-        <div className="w-8 h-8 bg-surface rounded flex items-center justify-center">
+      <div className={`mb-8 flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3 px-2'} transition-all duration-300`}>
+        <div className="w-8 h-8 bg-surface rounded flex items-center justify-center shrink-0">
           <span className="text-primary font-bold text-lg select-none">SVS</span>
         </div>
-        <div>
-          <h1 className="font-headline-sm font-bold tracking-tight text-on-primary leading-tight">
-            SVS School Library
-          </h1>
-          <p className="text-[10px] uppercase font-bold text-inverse-primary tracking-wider">
-            Admin Panel
-          </p>
-        </div>
+        {!isCollapsed && (
+          <div className="overflow-hidden whitespace-nowrap animate-in fade-in duration-300">
+            <h1 className="font-headline-sm font-bold tracking-tight text-on-primary leading-tight">
+              SVS School Library
+            </h1>
+            <p className="text-[10px] uppercase font-bold text-inverse-primary tracking-wider">
+              Admin Panel
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Navigation Menu */}
@@ -55,32 +66,35 @@ export function Sidebar({
             <Link
               key={item.id}
               href={item.id}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded transition-all text-left group cursor-pointer ${isActive
+              className={`w-full flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3 px-3'} py-2.5 rounded transition-all text-left group cursor-pointer ${isActive
                 ? "bg-secondary-container text-on-secondary-container font-semibold"
                 : "text-inverse-primary hover:bg-white/5 hover:text-on-primary"
                 }`}
+              title={isCollapsed ? item.label : undefined}
             >
               <Icon
                 className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-105 ${isActive ? "text-on-secondary-container" : "text-inverse-primary group-hover:text-on-primary"
                   }`}
               />
-              <span className="font-body-md">{item.label}</span>
+              {!isCollapsed && (
+                <span className="font-body-md whitespace-nowrap animate-in fade-in duration-300">
+                  {item.label}
+                </span>
+              )}
             </Link>
           );
         })}
       </nav>
 
-
-
       {/* Footer Profile */}
-      <div className="mt-auto pt-4 border-t border-outline-variant/20">
-        <div className="flex items-center gap-3 px-2 py-1.5 hover:bg-white/5 rounded transition-all cursor-pointer">
-          <img
-            alt="Library Admin Profile Headshot"
-            className="w-9 h-9 rounded-full object-cover border border-outline-variant/30"
-
-          />
-          <div className="overflow-hidden">
+      <Separator className="mt-auto bg-outline-variant/20 mb-4" />
+      <div className={`flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3 px-2'} py-1.5 hover:bg-white/5 rounded transition-all cursor-pointer`}>
+        <img
+          alt="Library Admin Profile Headshot"
+          className="w-9 h-9 rounded-full object-cover border border-outline-variant/30 shrink-0"
+        />
+        {!isCollapsed && (
+          <div className="overflow-hidden whitespace-nowrap animate-in fade-in duration-300">
             <p className="font-label-caps text-on-primary truncate">
               Admin Profile
             </p>
@@ -88,7 +102,7 @@ export function Sidebar({
               System Overseer
             </p>
           </div>
-        </div>
+        )}
       </div>
     </aside>
   );

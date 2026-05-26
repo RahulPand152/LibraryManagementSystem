@@ -48,7 +48,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     } else {
       const newBook: Book = {
         id: `BK-${Math.floor(1000 + Math.random() * 9000)}`,
-        ...(bookData as Omit<Book, "id">)
+        issuedQuantity: 0,
+        ...(bookData as Omit<Book, "id" | "issuedQuantity">)
       };
       setBooks(prev => [...prev, newBook]);
       addActivityLog("book_add", "Book Added", `Added ${newBook.title}`);
@@ -86,7 +87,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       setCirculation(prev => [newRecord, ...prev]);
       setBooks(prev => prev.map(b => 
         b.id === bookId 
-          ? { ...b, quantity: Math.max(0, b.quantity - 1), status: b.quantity - 1 <= 0 ? "Out of Stock" : "Available" } 
+          ? { ...b, issuedQuantity: b.issuedQuantity + 1, status: (b.quantity - (b.issuedQuantity + 1)) <= 0 ? "Out of Stock" : "Issued" } 
           : b
       ));
 
@@ -100,7 +101,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       setCirculation(prev => prev.filter(r => r.id !== recordId));
       setBooks(prev => prev.map(b => 
         b.id === record.bookId 
-          ? { ...b, quantity: b.quantity + 1, status: "Available" } 
+          ? { ...b, issuedQuantity: Math.max(0, b.issuedQuantity - 1), status: (b.quantity - Math.max(0, b.issuedQuantity - 1)) > 0 ? (Math.max(0, b.issuedQuantity - 1) > 0 ? "Issued" : "Available") : "Out of Stock" } 
           : b
       ));
       addActivityLog("return", "Book Returned", `${record.bookTitle} by ${record.studentName}`);
