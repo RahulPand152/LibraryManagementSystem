@@ -2,28 +2,36 @@
 
 import { useState } from "react";
 import { InventoryView } from "@/components/InventoryView";
-import { useLibrary } from "@/context/LibraryContext";
+import { useBooks } from "@/hooks/useBooks";
 import { AddBookModal } from "@/components/AddBookModal";
 import { BookDetailsModal } from "@/components/BookDetailsModal";
 import { Book } from "@/types";
 
 export default function BooksPage() {
-  const { books, handleSaveBook, handleDeleteBook } = useLibrary();
-  
+  const { books, isLoading, createBook, updateBook, deleteBook } = useBooks();
+
   const [isAddBookOpen, setIsAddBookOpen] = useState(false);
   const [selectedBookForEdit, setSelectedBookForEdit] = useState<Book | null>(null);
   const [selectedBookForDetails, setSelectedBookForDetails] = useState<Book | null>(null);
 
-  const onSaveBook = (bookData: Partial<Book>) => {
-    handleSaveBook(bookData, !!selectedBookForEdit);
+  const onSaveBook = async (bookData: Partial<Book>) => {
+    if (selectedBookForEdit) {
+      await updateBook.mutateAsync({ id: selectedBookForEdit.id, data: bookData });
+    } else {
+      await createBook.mutateAsync(bookData);
+    }
     setIsAddBookOpen(false);
     setSelectedBookForEdit(null);
   };
 
-  const onDeleteBook = (bookId: string) => {
-    handleDeleteBook(bookId);
+  const onDeleteBook = async (bookId: string) => {
+    await deleteBook.mutateAsync(bookId);
     setSelectedBookForDetails(null);
   };
+
+  if (isLoading) {
+    return <div className="flex justify-center p-8">Loading books...</div>;
+  }
 
   return (
     <>

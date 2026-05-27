@@ -5,7 +5,7 @@
 
 import { useState, useMemo, useRef } from "react";
 import { Student, CirculationRecord } from "@/types";
-import { Search, Download, UserPlus, BookOpen, ChevronLeft, ChevronRight, ShieldAlert, Upload, Users, UserCheck } from "lucide-react";
+import { Search, Download, UserPlus, BookOpen, ShieldAlert, Upload, Users, UserCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { DEPARTMENTS, STUDENT_STATUS_LIST } from "@/data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,8 +59,8 @@ export function StudentsView({
     });
 
     return filtered.sort((a, b) => {
-      const issuesA = circulation.filter((c) => c.studentId === a.id).length;
-      const issuesB = circulation.filter((c) => c.studentId === b.id).length;
+      const issuesA = circulation.filter((c) => c.studentId === a.id && c.status !== "RETURNED").length;
+      const issuesB = circulation.filter((c) => c.studentId === b.id && c.status !== "RETURNED").length;
 
       if (issuesA !== issuesB) {
         return issuesB - issuesA; // Descending: most issues first
@@ -75,8 +75,11 @@ export function StudentsView({
   const indexOfFirstRow = indexOfLastRow - rowsPerPage;
   const currentRows = filteredStudents.slice(indexOfFirstRow, indexOfLastRow);
 
-  const totalStudentsCount = students.length + 2475;
-  const activeBorrowersCount = students.filter((s) => s.status === "Active").length + 836;
+  const totalStudentsCount = students.length;
+  // Count of unique students who currently have at least one active borrow
+  const activeBorrowersCount = students.filter((s) =>
+    circulation.some((c) => c.studentId === s.id && c.status !== "RETURNED")
+  ).length;
 
   const handleExportCSV = () => {
     const headers = ["Student ID", "Name", "Email", "Department", "Status"];
@@ -243,7 +246,10 @@ export function StudentsView({
               </TableRow>
             ) : (
               currentRows.map((student) => {
-                const studentIssuesCount = circulation.filter((c) => c.studentId === student.id).length;
+                // Only count currently active (non-returned) issues
+                const studentIssuesCount = circulation.filter(
+                  (c) => c.studentId === student.id && c.status !== "RETURNED"
+                ).length;
                 return (
                   <TableRow key={student.id} className="hover:bg-surface-container-low transition-colors h-10 group border-b-0">
                     <TableCell className="px-6 py-0 font-bold text-primary">{student.id}</TableCell>
@@ -270,17 +276,17 @@ export function StudentsView({
                       </Badge>
                     </TableCell>
                     <TableCell className="px-6 py-0 text-right sticky select-none">
-                      {studentIssuesCount > 0 ? (
-                        <Button
-                          onClick={() => onViewIssuedBooks(student)}
-                          className="text-primary hover:underline font-semibold flex items-center gap-1.5 ml-auto text-xs cursor-pointer bg-transparent border-0 shadow-none h-auto"
-                        >
-                          <BookOpen className="w-3.5 h-3.5 text-primary" />
-                          <span>View Issued ({studentIssuesCount})</span>
-                        </Button>
-                      ) : (
-                        <span className="text-secondary/50 text-xs font-medium italic pr-4">None</span>
-                      )}
+                      <Button
+                        onClick={() => onViewIssuedBooks(student)}
+                        className="text-primary hover:bg-primary/10 font-semibold flex items-center gap-1.5 ml-auto text-xs cursor-pointer bg-transparent border border-primary/20 shadow-none h-auto px-2.5 py-1.5 rounded"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        {studentIssuesCount > 0 ? (
+                          <span>View ({studentIssuesCount})</span>
+                        ) : (
+                          <span>N/A</span>
+                        )}
+                      </Button>
                     </TableCell>
                   </TableRow>
                 );

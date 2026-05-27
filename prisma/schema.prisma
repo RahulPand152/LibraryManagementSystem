@@ -1,0 +1,257 @@
+// ============================================================
+// LIBRARY MANAGEMENT SYSTEM — PRISMA SCHEMA
+// Database: PostgreSQL
+// Generated from frontend analysis of all components, forms,
+// tables, modals, filters, and business logic.
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum BookStatus {
+  AVAILABLE
+  ISSUED
+  OUT_OF_STOCK
+}
+
+enum StudentStatus {
+  ACTIVE
+  SUSPENDED
+  GRADUATED
+}
+
+enum CirculationStatus {
+  ON_TIME
+  OVERDUE
+  RETURNED
+}
+
+enum ActivityType {
+  BOOK_ADDED
+  BOOK_UPDATED
+  BOOK_DELETED
+  BOOK_ISSUED
+  BOOK_RETURNED
+  STUDENT_ADDED
+  STUDENT_UPDATED
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  LIBRARIAN
+  STAFF
+}
+
+// ============================================================
+// ADMIN / USER MODEL
+// Manages system authentication and role-based access
+// ============================================================
+
+model Admin {
+  id        String    @id @default(cuid())
+  name      String
+  email     String    @unique
+  password  String
+  role      AdminRole @default(LIBRARIAN)
+  isActive  Boolean   @default(true)
+
+  activityLogs ActivityLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@map("admins")
+}
+
+// ============================================================
+// CATEGORY MODEL
+// Supports dynamic category management (Add Category in modal)
+// ============================================================
+
+model Category {
+  id   String @id @default(cuid())
+  name String @unique
+
+  books Book[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@map("categories")
+}
+
+// ============================================================
+// BOOK MODEL
+// Core inventory entity. `totalQuantity` is the master count.
+// `issuedQuantity` tracks currently borrowed copies.
+// `availableQuantity` is derived: total - issued.
+// ============================================================
+
+model Book {
+  id              String     @id // e.g., "BK-0234"
+  title           String
+  author          String
+  isbn            String     @unique
+  price           Decimal    @db.Decimal(10, 2)
+  totalQuantity   Int        @default(0)
+  issuedQuantity  Int        @default(0)
+  shelfLocation   String
+  status          BookStatus @default(AVAILABLE)
+  publisher       String?
+  edition         String?
+  coverImageUrl   String?    // Book cover image (URL or base64)
+
+  categoryId      String
+  category        Category   @relation(fields: [categoryId], references: [id])
+
+  circulationRecords CirculationRecord[]
+  activityLogs       ActivityLog[]
+
+  // Soft delete support
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([title])
+  @@index([author])
+  @@index([isbn])
+  @@index([status])
+  @@index([categoryId])
+  @@index([shelfLocation])
+  @@map("books")
+}
+
+// ============================================================
+// DEPARTMENT MODEL
+// Normalized from inline department list in student forms
+// ============================================================
+
+model Department {
+  id   String @id @default(cuid())
+  name String @unique
+
+  students Student[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("departments")
+}
+
+// ============================================================
+// STUDENT MODEL
+// Library members / borrowers.
+// `studentCode` corresponds to the custom "STU-XXXX" ID
+// displayed throughout the UI.
+// ============================================================
+
+model Student {
+  id           String        @id @default(cuid())
+  studentCode  String        @unique // e.g. "STU-1087"
+  name         String
+  email        String        @unique
+  initials     String        @db.VarChar(4)
+  status       StudentStatus @default(ACTIVE)
+
+  departmentId String
+  department   Department    @relation(fields: [departmentId], references: [id])
+
+  circulationRecords CirculationRecord[]
+  activityLogs       ActivityLog[]
+
+  // Soft delete support
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentCode])
+  @@index([name])
+  @@index([email])
+  @@index([status])
+  @@index([departmentId])
+  @@map("students")
+}
+
+// ============================================================
+// CIRCULATION RECORD MODEL
+// Represents an active book issue transaction.
+// Record is retained after return (status = RETURNED).
+// `issueCode` = "ISS-2026-XXXX" from frontend.
+// ============================================================
+
+model CirculationRecord {
+  id            String            @id @default(cuid())
+  issueCode     String            @unique // e.g. "ISS-2026-0042"
+  issueDate     DateTime          @default(now())
+  dueDate       DateTime
+  returnDate    DateTime?
+  status        CirculationStatus @default(ON_TIME)
+  daysRemaining Int               @default(15)
+  fineAmount    Decimal?          @db.Decimal(10, 2)
+
+  studentId String
+  student   Student @relation(fields: [studentId], references: [id])
+
+  bookId String
+  book   Book   @relation(fields: [bookId], references: [id])
+
+  activityLogs ActivityLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId])
+  @@index([bookId])
+  @@index([status])
+  @@index([dueDate])
+  @@index([issueCode])
+  @@map("circulation_records")
+}
+
+// ============================================================
+// ACTIVITY LOG MODEL
+// Audit trail for all inventory operations.
+// Tracks: book issues, returns, additions, updates, deletions.
+// ============================================================
+
+model ActivityLog {
+  id          String       @id @default(cuid())
+  type        ActivityType
+  title       String
+  description String
+  timestamp   DateTime     @default(now())
+
+  // Optional references for traceability
+  adminId             String?
+  admin               Admin?             @relation(fields: [adminId], references: [id])
+
+  bookId              String?
+  book                Book?              @relation(fields: [bookId], references: [id])
+
+  studentId           String?
+  student             Student?           @relation(fields: [studentId], references: [id])
+
+  circulationRecordId String?
+  circulationRecord   CirculationRecord? @relation(fields: [circulationRecordId], references: [id])
+
+  @@index([type])
+  @@index([timestamp])
+  @@index([adminId])
+  @@index([bookId])
+  @@index([studentId])
+  @@map("activity_logs")
+}

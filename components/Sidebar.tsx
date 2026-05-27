@@ -5,7 +5,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, BookOpen, Users, Repeat, ChevronLeft, ChevronRight } from "lucide-react";
+import { useSession, signOut } from "next-auth/react";
+import { LayoutDashboard, BookOpen, Users, Repeat, ChevronLeft, ChevronRight, LogOut } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 
@@ -23,6 +24,7 @@ export function Sidebar({
   onOpenAddStudent
 }: SidebarProps) {
   const pathname = usePathname();
+  const { data: session } = useSession();
 
   const menuItems = [
     { id: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -88,21 +90,38 @@ export function Sidebar({
 
       {/* Footer Profile */}
       <Separator className="mt-auto bg-outline-variant/20 mb-4" />
-      <div className={`flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3 px-2'} py-1.5 hover:bg-white/5 rounded transition-all cursor-pointer`}>
-        <img
-          alt="Library Admin Profile Headshot"
-          className="w-9 h-9 rounded-full object-cover border border-outline-variant/30 shrink-0"
-        />
-        {!isCollapsed && (
-          <div className="overflow-hidden whitespace-nowrap animate-in fade-in duration-300">
-            <p className="font-label-caps text-on-primary truncate">
-              Admin Profile
-            </p>
-            <p className="font-body-sm text-inverse-primary truncate">
-              System Overseer
-            </p>
+      <div className="space-y-1">
+        <Link
+          href="/profile"
+          className={`flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3 px-2'} py-2 hover:bg-white/5 rounded transition-all cursor-pointer group`}
+          title={isCollapsed ? "Admin Profile" : undefined}
+        >
+          <div className="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0 font-bold text-xs uppercase">
+            {session?.user?.name?.[0] || 'A'}
           </div>
-        )}
+          {!isCollapsed && (
+            <div className="overflow-hidden whitespace-nowrap animate-in fade-in duration-300">
+              <p className="font-label-caps text-on-primary truncate group-hover:text-white transition-colors">
+                {session?.user?.name || 'Admin Profile'}
+              </p>
+              <p className="font-body-sm text-inverse-primary truncate">
+                {(session?.user as any)?.role || 'System Overseer'}
+              </p>
+            </div>
+          )}
+        </Link>
+        <button
+          onClick={() => signOut({ callbackUrl: '/login' })}
+          className={`w-full flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3 px-3'} py-2 rounded transition-all text-left group cursor-pointer text-error hover:bg-error/10 border-0 bg-transparent`}
+          title={isCollapsed ? "Logout" : undefined}
+        >
+          <LogOut className="w-4 h-4 shrink-0 transition-transform group-hover:scale-105" />
+          {!isCollapsed && (
+            <span className="font-body-md whitespace-nowrap animate-in fade-in duration-300">
+              Logout
+            </span>
+          )}
+        </button>
       </div>
     </aside>
   );

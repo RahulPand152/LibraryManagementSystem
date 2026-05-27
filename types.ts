@@ -16,6 +16,7 @@ export interface Book {
   status: "Available" | "Issued" | "Out of Stock";
   publisher?: string;
   edition?: string;
+  coverImage?: string; // base64 data URL or remote URL
 }
 
 export interface Student {
@@ -29,13 +30,14 @@ export interface Student {
 
 export interface CirculationRecord {
   id: string;
+  issueCode?: string;
   studentId: string;
   studentName: string;
   bookId: string;
   bookTitle: string;
   issueDate: string;
   dueDate: string;
-  status: "ON TIME" | "OVERDUE";
+  status: "ON TIME" | "OVERDUE" | "RETURNED";
   daysRemaining: number;
 }
 

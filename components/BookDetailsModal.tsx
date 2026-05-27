@@ -122,13 +122,12 @@ export function BookDetailsModal({
                   <div>
                     <p className="font-label-caps text-secondary font-bold">Current Status</p>
                     <Badge
-                      className={`px-1.5 py-0.5 rounded-full text-[9px] uppercase font-bold border mt-1 h-auto ${
-                        book.status === "Available"
+                      className={`px-1.5 py-0.5 rounded-full text-[9px] uppercase font-bold border mt-1 h-auto ${book.status === "Available"
                           ? "bg-tertiary-fixed/30 text-on-tertiary-fixed-variant border-tertiary-fixed"
                           : book.status === "Out of Stock"
-                          ? "bg-error-container text-error border-error-container"
-                          : "bg-secondary-container text-on-secondary-container border-secondary-container"
-                      }`}
+                            ? "bg-error-container text-error border-error-container"
+                            : "bg-secondary-container text-on-secondary-container border-secondary-container"
+                        }`}
                     >
                       {book.status}
                     </Badge>

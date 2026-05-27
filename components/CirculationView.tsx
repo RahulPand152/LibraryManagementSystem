@@ -5,7 +5,7 @@
 
 import { useState, useMemo, FormEvent } from "react";
 import { Book, Student, CirculationRecord } from "@/types";
-import { Search, CheckCircle, TrendingUp, FileText, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Search, CheckCircle, TrendingUp, FileText, ChevronLeft, ChevronRight, X, BookOpen, RotateCcw, AlertTriangle, Clock } from "lucide-react";
 import { CATEGORIES } from "@/data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,8 +49,12 @@ export function CirculationView({
   const [searchBookCategory, setSearchBookCategory] = useState("All Categories");
   const [selectedBookIds, setSelectedBookIds] = useState<string[]>([]);
 
-  const issueDateStr = "2026-05-25";
-  const [dueDateStr, setDueDateStr] = useState("2026-06-09");
+  const issueDateStr = new Date().toISOString().split("T")[0];
+  const [dueDateStr, setDueDateStr] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 15);
+    return d.toISOString().split("T")[0];
+  });
 
   const [returnSearch, setReturnSearch] = useState("");
   const [returnsPage, setReturnsPage] = useState(1);
@@ -58,6 +62,8 @@ export function CirculationView({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [confirmReturnRecord, setConfirmReturnRecord] = useState<CirculationRecord | null>(null);
 
   const filteredStudentsForSelect = useMemo(() => {
     if (!searchStudentInput) return [];
@@ -89,6 +95,7 @@ export function CirculationView({
 
   const filteredReturns = useMemo(() => {
     return circulation.filter((rec) => {
+      if (rec.status === "RETURNED") return false;
       const matchText =
         rec.studentName.toLowerCase().includes(returnSearch.toLowerCase()) ||
         rec.bookTitle.toLowerCase().includes(returnSearch.toLowerCase()) ||
@@ -106,21 +113,60 @@ export function CirculationView({
   const handleSubmitIssue = (e: FormEvent) => {
     e.preventDefault();
     if (!selectedStudentId || selectedBookIds.length === 0) return;
+
+    // Validate availability
+    const unavailableBook = currentSelectedBooks.find(b => (b.quantity - b.issuedQuantity) <= 0);
+    if (unavailableBook) {
+      setErrorBanner(`Error: "${unavailableBook.title}" is not available (0 copies left).`);
+      setTimeout(() => setErrorBanner(null), 4000);
+      return;
+    }
+
+    // Validate duplicate issue for the same student (by exact Book ID)
+    const alreadyIssuedBook = currentSelectedBooks.find(book => 
+      circulation.some(rec => rec.studentId === selectedStudentId && rec.bookId === book.id && rec.status !== "RETURNED")
+    );
+    if (alreadyIssuedBook) {
+      setErrorBanner(`Error: Student already has an active issue for "${alreadyIssuedBook.title}" (ID: ${alreadyIssuedBook.id}).`);
+      setTimeout(() => setErrorBanner(null), 4000);
+      return;
+    }
+
     setIsSubmitting(true);
-    setTimeout(() => {
-      selectedBookIds.forEach((id) => { onIssueBook(selectedStudentId, id, dueDateStr); });
+    
+    // Process issues in parallel and wait for results
+    Promise.allSettled(
+      selectedBookIds.map(id => onIssueBook(selectedStudentId, id, dueDateStr))
+    ).then((results) => {
       setIsSubmitting(false);
-      setSuccessBanner(`${selectedBookIds.length} book(s) issued successfully to ${currentSelectedStudent?.name}!`);
-      setSearchStudentInput("");
-      setSelectedStudentId("");
-      setSearchBookInput("");
-      setSelectedBookIds([]);
-      setTimeout(() => setSuccessBanner(null), 4000);
-    }, 1200);
+
+      const failed = results.filter(r => r.status === "rejected") as PromiseRejectedResult[];
+      const succeeded = results.filter(r => r.status === "fulfilled");
+
+      if (failed.length > 0) {
+        // If there are failures, show the first error message in the error banner
+        setErrorBanner(failed[0].reason?.message || "Failed to issue one or more books.");
+        setTimeout(() => setErrorBanner(null), 6000);
+      }
+      
+      if (succeeded.length > 0) {
+        setSuccessBanner(`${succeeded.length} book(s) issued successfully to ${currentSelectedStudent?.name}!`);
+        setTimeout(() => setSuccessBanner(null), 4000);
+        
+        // Clear form only if completely successful
+        if (failed.length === 0) {
+          setSearchStudentInput("");
+          setSelectedStudentId("");
+          setSearchBookInput("");
+          setSelectedBookIds([]);
+        }
+      }
+    });
   };
 
   const handleProcessReturn = (recordId: string) => {
     onReturnBook(recordId);
+    setConfirmReturnRecord(null);
     setSuccessBanner("Circulation record returned successfully. Inventory stock incremented.");
     setTimeout(() => setSuccessBanner(null), 4000);
   };
@@ -132,6 +178,14 @@ export function CirculationView({
         <div className="bg-primary text-white px-4 py-3 rounded shadow-md border border-white/20 flex items-center gap-3 font-sans text-sm font-semibold relative animate-pulse">
           <CheckCircle className="w-5 h-5 text-tertiary-fixed" />
           <span>{successBanner}</span>
+        </div>
+      )}
+
+      {/* Error Banner */}
+      {errorBanner && (
+        <div className="bg-error text-white px-4 py-3 rounded shadow-md border border-white/20 flex items-center gap-3 font-sans text-sm font-semibold relative animate-in slide-in-from-top-2">
+          <AlertTriangle className="w-5 h-5 text-white" />
+          <span>{errorBanner}</span>
         </div>
       )}
 
@@ -162,7 +216,7 @@ export function CirculationView({
               : "border-b-transparent text-secondary hover:text-primary border-b-2"
               }`}
           >
-            Manage Returns ({circulation.length})
+            Manage Returns ({circulation.filter(c => c.status !== "RETURNED").length})
           </Button>
         </div>
       </div>
@@ -249,16 +303,35 @@ export function CirculationView({
                   </div>
                   {filteredBooksForSelect.length > 0 && (
                     <div className="absolute left-0 right-0 top-full mt-1 bg-surface-container-lowest border border-outline-variant rounded shadow-lg z-20 divide-y divide-surface-container max-h-48 overflow-y-auto">
-                      {filteredBooksForSelect.map((b) => (
-                        <div
-                          key={b.id}
-                          onClick={() => { if (!selectedBookIds.includes(b.id)) setSelectedBookIds([...selectedBookIds, b.id]); setSearchBookInput(""); }}
-                          className="px-4 py-2.5 cursor-pointer hover:bg-surface-container/60 text-xs font-semibold text-primary flex justify-between items-center"
-                        >
-                          <span className="truncate max-w-[70%]">{b.title} ({b.id})</span>
-                          <span className="text-[10px] uppercase font-bold text-secondary">Shelf: {b.shelf}</span>
-                        </div>
-                      ))}
+                      {filteredBooksForSelect.map((b) => {
+                        const isAlreadyIssued = !!selectedStudentId && circulation.some(
+                          rec => rec.studentId === selectedStudentId && rec.bookId === b.id && rec.status !== "RETURNED"
+                        );
+                        const isSelected = selectedBookIds.includes(b.id);
+                        return (
+                          <div
+                            key={b.id}
+                            onClick={() => {
+                              if (isAlreadyIssued || isSelected) return;
+                              setSelectedBookIds([...selectedBookIds, b.id]);
+                              setSearchBookInput("");
+                            }}
+                            className={`px-4 py-2.5 text-xs font-semibold flex justify-between items-center gap-2
+                              ${isAlreadyIssued ? "cursor-not-allowed bg-error-container/40 opacity-70" : isSelected ? "cursor-not-allowed opacity-50 bg-surface-container" : "cursor-pointer hover:bg-surface-container/60 text-primary"}`}
+                          >
+                            <span className="truncate max-w-[60%] text-inherit">{b.title} ({b.id})</span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {isAlreadyIssued ? (
+                                <span className="text-[9px] uppercase font-bold bg-error text-white px-1.5 py-0.5 rounded-sm">Already Issued</span>
+                              ) : isSelected ? (
+                                <span className="text-[9px] uppercase font-bold bg-primary/20 text-primary px-1.5 py-0.5 rounded-sm">Selected</span>
+                              ) : (
+                                <span className="text-[10px] uppercase font-bold text-secondary">Shelf: {b.shelf}</span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                   {currentSelectedBooks.length > 0 ? (
@@ -342,46 +415,67 @@ export function CirculationView({
             </form>
           </div>
 
-          {/* Quick Stats col-span-4 */}
-          <div className="lg:col-span-4 flex flex-col gap-6">
+          {/* Dynamic Activity Log sidebar */}
+          <div className="lg:col-span-4 flex flex-col gap-4">
+            {/* Stats card */}
             <div className="bg-primary p-5 rounded text-white relative overflow-hidden select-none">
               <div className="flex justify-between items-start mb-3">
                 <h5 className="font-label-caps text-white/80 tracking-widest font-bold">Daily Circulation</h5>
                 <TrendingUp className="w-4 h-4 text-white" />
               </div>
-              <p className="font-headline-lg font-bold text-white leading-none">142</p>
-              <p className="text-[10px] text-inverse-primary mt-1.5 font-medium">12% more than yesterday status</p>
+              <p className="font-headline-lg font-bold text-white leading-none">
+                {circulation.filter((r) => r.status !== "RETURNED").length}
+              </p>
+              <p className="text-[10px] text-inverse-primary mt-1.5 font-medium">
+                {circulation.filter((r) => r.status === "OVERDUE").length} overdue &nbsp;·&nbsp;&nbsp;
+                {circulation.filter((r) => r.status === "RETURNED").length} returned
+              </p>
             </div>
 
-            <div className="bg-surface-container-lowest border border-outline-variant p-5 rounded flex-grow">
-              <h5 className="font-label-caps text-secondary tracking-widest font-bold mb-4">Recent Issues</h5>
-              <div className="space-y-4">
-                {[
-                  { title: "Clean Code", to: "Aman Gupta", time: "2m ago", active: true },
-                  { title: "Operating Systems", to: "Sara Khan", time: "15m ago", active: true },
-                  { title: "Discrete Math", to: "John Doe", time: "1h ago", active: false },
-                ].map((item, i) => (
-                  <div key={i} className={`flex items-center gap-3 ${!item.active ? "opacity-60" : ""}`}>
-                    <div className={`w-2 h-2 rounded-full shrink-0 ${item.active ? "bg-tertiary-fixed" : "bg-outline"}`} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-primary truncate">{item.title}</p>
-                      <p className="text-[10px] text-secondary">to {item.to}</p>
-                    </div>
-                    <span className="text-[10px] text-outline whitespace-nowrap">{item.time}</span>
-                  </div>
-                ))}
+            {/* Live activity feed */}
+            <div className="bg-surface-container-lowest border border-outline-variant rounded flex flex-col flex-grow min-h-0">
+              <div className="px-5 pt-5 pb-3 border-b border-outline-variant flex items-center justify-between">
+                <h5 className="font-label-caps text-secondary tracking-widest font-bold">Active Issues</h5>
+                <Badge className="bg-primary/10 text-primary text-[9px] px-2 py-0.5 h-auto font-bold border-0">
+                  {circulation.filter((r) => r.status !== "RETURNED").length} active
+                </Badge>
               </div>
-              <div className="mt-6 relative h-28 rounded overflow-hidden border border-outline-variant">
-                <div className="absolute inset-0 bg-[#1a365d]/50 mix-blend-multiply z-10" />
-                <img
-                  alt="Atmospheric library interior artwork"
-                  className="w-full h-full object-cover select-none"
-                  src="https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&q=80&w=600"
-                />
-                <div className="absolute bottom-3 left-3 right-3 z-20 text-white select-none">
-                  <p className="text-[10px] font-bold uppercase tracking-widest leading-none">Archival Reading Grid</p>
-                  <p className="text-[8px] opacity-75 mt-1 truncate">Central repository status: Safe and active</p>
-                </div>
+
+              {/* Scrollable list */}
+              <div className="overflow-y-auto max-h-72 divide-y divide-outline-variant/40">
+                {circulation.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center px-4">
+                    <BookOpen className="w-8 h-8 text-secondary/30 mb-2" />
+                    <p className="text-xs text-secondary">No circulation records yet.</p>
+                  </div>
+                ) : (
+                  [...circulation]
+                    .sort((a, b) => new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime())
+                    .map((rec) => {
+                      const isReturned = rec.status === "RETURNED";
+                      const isOverdue = rec.status === "OVERDUE";
+                      return (
+                        <div key={rec.id} className={`flex items-start gap-3 px-5 py-3 ${isReturned ? "opacity-50" : ""}`}>
+                          <div className={`mt-0.5 w-2 h-2 rounded-full shrink-0 ${isReturned ? "bg-outline" : isOverdue ? "bg-error" : "bg-tertiary-fixed"
+                            }`} />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-on-surface truncate">{rec.bookTitle}</p>
+                            <p className="text-[10px] text-secondary truncate">to {rec.studentName}</p>
+                            <p className="text-[9px] text-outline mt-0.5">
+                              Due: {new Date(rec.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                            </p>
+                          </div>
+                          {isReturned ? (
+                            <RotateCcw className="w-3 h-3 text-outline mt-0.5 shrink-0" />
+                          ) : isOverdue ? (
+                            <AlertTriangle className="w-3 h-3 text-error mt-0.5 shrink-0" />
+                          ) : (
+                            <Clock className="w-3 h-3 text-tertiary-fixed mt-0.5 shrink-0" />
+                          )}
+                        </div>
+                      );
+                    })
+                )}
               </div>
             </div>
           </div>
@@ -452,7 +546,7 @@ export function CirculationView({
                     </TableCell>
                     <TableCell className="px-6 py-0 text-right select-none">
                       <Button
-                        onClick={() => handleProcessReturn(record.id)}
+                        onClick={() => setConfirmReturnRecord(record)}
                         className="bg-primary hover:bg-slate-800 text-white text-[10px] font-bold px-3 py-1.5 rounded active:scale-[0.97] md:opacity-0 md:group-hover:opacity-100 transition-opacity cursor-pointer text-nowrap h-auto border-0 shadow-none"
                       >
                         Process Return
@@ -488,6 +582,70 @@ export function CirculationView({
                 className="w-8 h-8 flex items-center justify-center border border-outline-variant rounded text-secondary hover:bg-surface-container disabled:opacity-30 disabled:pointer-events-none cursor-pointer bg-transparent shadow-none p-0"
               >
                 <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Return Confirmation Modal */}
+      {confirmReturnRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-surface-container-lowest w-fit rounded shadow-2xl border border-outline-variant overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="flex justify-between items-center px-6 py-4 border-b border-outline-variant bg-surface-variant/30">
+              <h2 className="font-headline-sm text-primary font-bold">Confirm Book Return</h2>
+              <Button
+                variant="ghost"
+                className="h-8 w-8 p-0 rounded-full text-secondary hover:text-primary hover:bg-surface-container cursor-pointer border-0 shadow-none"
+                onClick={() => setConfirmReturnRecord(null)}
+              >
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="bg-[#f8fafc] border border-outline-variant rounded p-4 space-y-3">
+                <div>
+                  <p className="text-[10px] font-label-caps text-secondary uppercase tracking-widest mb-1">Student</p>
+                  <p className="font-semibold text-sm text-on-surface">{confirmReturnRecord.studentName}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-label-caps text-secondary uppercase tracking-widest mb-1">Book</p>
+                  <p className="font-semibold text-sm text-primary">{confirmReturnRecord.bookTitle}</p>
+                </div>
+                <div className="flex gap-6 pt-1">
+                  <div>
+                    <p className="text-[10px] font-label-caps text-secondary uppercase tracking-widest mb-1">Issue Date</p>
+                    <p className="text-xs text-on-surface">{confirmReturnRecord.issueDate}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-label-caps text-secondary uppercase tracking-widest mb-1">Due Date</p>
+                    <p className={`text-xs font-bold ${confirmReturnRecord.status === 'OVERDUE' ? 'text-error' : 'text-on-surface'}`}>
+                      {confirmReturnRecord.dueDate}
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <p className="text-sm text-secondary pt-2">
+                Are you sure you want to process this return? The book will be marked as returned and inventory will be updated.
+              </p>
+            </div>
+
+            <div className="px-6 py-4 border-t border-outline-variant flex justify-end gap-3 bg-surface-variant/30">
+              <Button
+                type="button"
+                className="bg-transparent border border-outline-variant text-secondary font-semibold hover:bg-surface-container hover:text-primary cursor-pointer shadow-none"
+                onClick={() => setConfirmReturnRecord(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                className="bg-primary text-white font-semibold hover:brightness-110 flex items-center gap-2 cursor-pointer shadow-sm border-0"
+                onClick={() => handleProcessReturn(confirmReturnRecord.id)}
+              >
+                <CheckCircle className="w-4 h-4 shrink-0" />
+                Confirm Return
               </Button>
             </div>
           </div>
